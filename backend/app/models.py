@@ -5,10 +5,12 @@ from datetime import datetime, timezone
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -238,3 +240,80 @@ class AppSettings(Base):
     store_handles: Mapped[list] = mapped_column(JSON, default=list)
     catalog_last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     catalog_last_sync_log: Mapped[str | None] = mapped_column(Text)
+
+
+# ---------------- file library (STL / 3MF catalogue) ----------------
+# Fed by the Mac-side `spoolscan` CLI over /api/library/*. One LibraryFile per distinct
+# content hash; every folder it lives in is a LibraryLocation. Nothing here is ever
+# deleted: locations go `missing` and come back when seen again.
+
+
+class LibraryScan(Base):
+    __tablename__ = "library_scans"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    host: Mapped[str] = mapped_column(String(64))
+    roots: Mapped[list] = mapped_column(JSON, default=list)  # requested
+    roots_scanned: Mapped[list | None] = mapped_column(JSON)  # actually mounted and walked
+    status: Mapped[str] = mapped_column(String(8), index=True, default="running")  # running|done|failed|stale
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_heartbeat_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    phase: Mapped[str | None] = mapped_column(String(16))  # walk|check|hash|render|upload|finish
+    total: Mapped[int] = mapped_column(Integer, default=0)
+    done: Mapped[int] = mapped_column(Integer, default=0)
+    added: Mapped[int] = mapped_column(Integer, default=0)
+    updated: Mapped[int] = mapped_column(Integer, default=0)
+    unchanged: Mapped[int] = mapped_column(Integer, default=0)
+    missing: Mapped[int] = mapped_column(Integer, default=0)
+    errors: Mapped[int] = mapped_column(Integer, default=0)
+    current: Mapped[str | None] = mapped_column(Text)  # filename being processed
+    message: Mapped[str | None] = mapped_column(Text)
+
+
+class LibraryFile(Base):
+    __tablename__ = "library_files"
+    __table_args__ = (Index("ix_library_files_kind_date_added", "kind", "date_added"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)  # sha256 hex
+    kind: Mapped[str] = mapped_column(String(4), index=True)  # stl | 3mf
+    size_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
+    triangles: Mapped[int | None] = mapped_column(Integer)
+    bbox_mm: Mapped[list | None] = mapped_column(JSON)  # [dx, dy, dz]
+    display_name: Mapped[str] = mapped_column(Text, default="")
+    thumb_path: Mapped[str | None] = mapped_column(Text)  # "ab/<hash>.png" under data_dir/library/thumbs
+    thumb_source: Mapped[str | None] = mapped_column(String(8))  # embedded | render
+    meta: Mapped[dict] = mapped_column(JSON, default=dict)
+    date_added: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)  # MIN over locations
+    where_from: Mapped[str | None] = mapped_column(Text)
+    present_count: Mapped[int] = mapped_column(Integer, default=0)  # 0 => missing everywhere
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    locations: Mapped[list[LibraryLocation]] = relationship(
+        back_populates="file", cascade="all, delete-orphan", order_by="LibraryLocation.path"
+    )
+
+
+class LibraryLocation(Base):
+    __tablename__ = "library_locations"
+    __table_args__ = (Index("ix_library_locations_status_folder", "status", "folder"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    file_id: Mapped[int] = mapped_column(ForeignKey("library_files.id", ondelete="CASCADE"), index=True)
+    path: Mapped[str] = mapped_column(Text, unique=True)  # NFC-normalised absolute Mac path
+    folder: Mapped[str] = mapped_column(Text, index=True)
+    filename: Mapped[str] = mapped_column(Text, index=True)
+    volume: Mapped[str] = mapped_column(String(64), default="/")  # "~" | "/Volumes/Rugged" | "/"
+    size_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
+    mtime: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    date_added: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    where_from: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(8), index=True, default="present")  # present | missing
+    last_seen_scan_id: Mapped[int | None] = mapped_column(ForeignKey("library_scans.id", ondelete="SET NULL"))
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    missing_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error: Mapped[str | None] = mapped_column(Text)
+
+    file: Mapped[LibraryFile] = relationship(back_populates="locations")

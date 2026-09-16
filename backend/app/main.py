@@ -10,6 +10,7 @@ from .config import settings as env
 from .db import Base, SessionLocal, engine
 from .printer.manager import PrinterManager
 from .routers.api import router
+from .routers.library import router as library_router
 from .services.inventory import InventoryService, get_settings
 from .services.seed import seed_if_empty
 
@@ -32,6 +33,7 @@ async def _wait_for_db(retries: int = 30) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await _wait_for_db()
+    (env.data_dir / "library" / "thumbs").mkdir(parents=True, exist_ok=True)
     async with SessionLocal() as db:
         seeded = await seed_if_empty(db)
         s = await get_settings(db)
@@ -56,6 +58,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="SpoolTrackr", lifespan=lifespan)
 app.include_router(router)
+app.include_router(library_router)
 
 app.mount("/seed-images", StaticFiles(directory=str(env.seed_dir / "images")), name="seed-images")
 
