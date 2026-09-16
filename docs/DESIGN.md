@@ -142,13 +142,40 @@ POST /debug/mock/{action}           only in mock mode (load, unload, start, fini
 
 Inventory (card grid, filters, low-filament badges) · AMS (4 live slots,
 identify-unknown prompt) · Spool detail (gauge, specs, history, adjust /
-refill) · Prints (history, unresolved prints) · Catalog (products + colours,
-sync button) · Settings (printer connection, thresholds, store handles).
+refill) · Prints (history, unresolved prints) · Files (STL/3MF library: dense
+card grid with thumbnails, search / kind / date filters, scan progress pill,
+detail modal with every location) · Catalog (products + colours, sync button)
+· Settings (printer connection, thresholds, store handles).
+
+## 6a. File library (Files page)
+
+The app runs in Docker on the NAS and cannot see the Mac, so a Mac-side CLI
+(`tools/spoolscan`, numpy + Pillow + httpx) walks the configured roots, reads
+Finder's `kMDItemDateAdded` / `kMDItemWhereFroms` via `mdls`, sha256-hashes each
+STL/3MF, parses the mesh (binary/ASCII STL; 3MF including production-extension
+sub-files, components, transforms, units), renders or extracts a 512 px PNG
+thumbnail and pushes it all to `/api/library/*`. The server keeps three tables:
+`library_files` (one row per content hash: kind, size, triangles, bbox,
+display name, thumb path, denormalised `date_added` / `present_count`),
+`library_locations` (one row per path, `present` | `missing`) and
+`library_scans` (progress, heartbeats, summary). Thumbnails live on disk under
+`data/library/thumbs/<hash[:2]>/<hash>.png` (compose volume) and are served
+immutable from `/api/library/thumbs/<hash>.png`.
+
+Scan protocol: `POST /scans` → `check` (skip unchanged path+size+mtime, only
+when the file already has a settled thumbnail) → `hashes/check` (skip parse
+for known hashes) → `files` (batched upsert, returns `need_thumb`) →
+`PUT /thumbs/{hash}` → `finish` (marks unseen locations under the scanned
+roots missing; a failed finish marks nothing). Progress is republished on the
+SSE bus as `library` events and drives the scan pill on the Files page; the
+finished summary goes out as a `toast`. Optional shared secret
+`SPOOL_LIBRARY_TOKEN` / header `X-Spool-Token` on the ingest endpoints.
 
 ## 7. Deployment
 
 `docker-compose.yml`: `app` (this image, port 8322→8000, `mem_limit: 1g`)
-+ `db` (postgres:16-alpine, volume `./data/pg`, `mem_limit: 512m`).
++ `db` (postgres:16-alpine, volume `./data/pg`, `mem_limit: 512m`). The `app`
+container mounts `./data/library` for file-library thumbnails.
 `deploy.sh` per the NAS guide. Images always built on the NAS.
 
 ## 8. Out of scope for v1

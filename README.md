@@ -55,6 +55,17 @@ region. Add your own products and edit any spec.
 
 ![Catalog](docs/screenshots/catalog.png)
 
+### Files
+Every STL and 3MF on your Mac as a card: thumbnail, name, folder, date added,
+size, triangle count. Search by name, folder or the URL it was downloaded from,
+filter by type or date, and open a card to see every folder the file lives in
+(same bytes in two places = one card, `×2`). Files that vanish are marked
+missing, never deleted. A small Mac-side CLI, `spoolscan`, does the scanning
+and thumbnail rendering (the app in Docker cannot see your disk); see
+[tools/spoolscan/README.md](tools/spoolscan/README.md).
+
+![Files](docs/screenshots/files.png)
+
 ### Settings
 Printer connection (mock or live), low-filament thresholds, the AMS-divergence
 warning level, store region, and which store pages to read.
@@ -111,6 +122,7 @@ Settings and enter the printer's IP, serial and LAN access code.
 ```bash
 cd backend && .venv/bin/python -m pytest          # parsers + end-to-end flow (needs the dev Postgres)
 cd frontend && npm run build && npx playwright test   # browser tests against a running backend (fresh DB, mock mode)
+cd tools/spoolscan && .venv/bin/pytest              # scanner CLI (see its README for the venv)
 ```
 
 ## Deploy on the NAS
@@ -126,7 +138,10 @@ cp .env.example .env && vi .env      # printer IP / serial / access code, db pas
 ./deploy.sh
 ```
 
-Then open `http://<nas>:8322`. Postgres data lives in `./data/pg`.
+Then open `http://<nas>:8322`. Postgres data lives in `./data/pg`, file-library
+thumbnails in `./data/library`. To fill the Files page, install `spoolscan` on
+your Mac and run `spoolscan scan --server http://<nas>:8322` (optionally set
+`SPOOL_LIBRARY_TOKEN` in `.env` and the same `token` in `scan.toml`).
 
 Updates: `./deploy.sh` pulls `main`, rebuilds and restarts. If the NAS has no
 real `git` binary on its PATH (TerraMaster TOS only exposes a shell alias),
