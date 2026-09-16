@@ -90,7 +90,8 @@ def render(tris: np.ndarray, size: int = 512, max_triangles: int = 150_000, seed
             notes["render_note"] = f"dropped {int((~big).sum())} sub-pixel faces"
     if len(px) > max_triangles:
         rng = np.random.default_rng(seed)
-        p = parea / parea.sum()
+        total = float(parea.sum())
+        p = parea / total if total > 0 else None
         idx = rng.choice(len(px), size=max_triangles, replace=False, p=p)
         px, shade, depth = px[idx], shade[idx], depth[idx]
         notes["render_note"] = f"decimated to {max_triangles} of {len(tris)} faces"

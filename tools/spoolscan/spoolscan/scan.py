@@ -54,8 +54,9 @@ def analyze(path: str, want_thumb: bool, thumb_size: int, max_tris: int) -> dict
                 out["thumb"], out["thumb_source"] = png, "render"
     except Exception as e:  # noqa: BLE001 - per-file failures must not stop the scan
         out["error"] = f"{type(e).__name__}: {e}"[:500]
-        if out["triangles"] is None and want_thumb:
-            out["meta"]["thumb_none"] = "parse_error"
+        if want_thumb and out["thumb"] is None:
+            # settle the thumbnail so the server stops asking (a --full scan retries it)
+            out["meta"]["thumb_none" if out["triangles"] is None else "render_failed"] = out["error"][:120]
     return out
 
 
@@ -136,23 +137,44 @@ def run_scan(
 
     jobs = jobs or cfg.jobs or max(1, (os.cpu_count() or 2) // 2)
     host = host or socket.gethostname().split(".")[0]
+    own_client = False
     if dry_run:
         client = None
     elif client is None:
         client = Client(cfg.server, cfg.token)
+        own_client = True
 
-    scan_id = client.start_scan(host, wanted) if client else None
-    summary.scan_id = scan_id
-    prog = Progress(client, scan_id, verbose, log)
+    scan_id: int | None = None
+    prog = Progress(None, None, verbose, log)
     pool = ProcessPoolExecutor(max_workers=jobs) if jobs > 1 else None
+    unreadable: list[str] = []  # walked, but could not be hashed: keep them, never mark missing
     try:
-        # 1. walk
+        if client:
+            scan_id = client.start_scan(host, wanted)
+            summary.scan_id = scan_id
+            prog = Progress(client, scan_id, verbose, log)
+
+        # 1. walk. A root we cannot read (launchd without Full Disk Access, a drive that
+        # vanished after the probe) must not count as scanned, or everything under it
+        # would be marked missing at finish.
         entries: list[Entry] = []
         errs: list[str] = []
-        for e in walk(summary.roots_scanned, cfg.extensions, cfg.exclude_dirs, cfg.exclude_globs, on_error=lambda p, ex: errs.append(p)):
+        bad_roots: set[str] = set()
+
+        def on_error(path: str, ex: OSError) -> None:
+            errs.append(path)
+            if path in summary.roots_scanned:
+                bad_roots.add(path)
+
+        for e in walk(summary.roots_scanned, cfg.extensions, cfg.exclude_dirs, cfg.exclude_globs, on_error=on_error):
             entries.append(e)
             prog.total = len(entries)
             prog.post("walk", e.path)
+        for r in list(summary.roots_scanned):
+            if r in bad_roots or not root_available(r):
+                summary.roots_scanned.remove(r)
+                summary.roots_skipped.append(r)
+                log(f"  ! root not readable, skipped: {r}")
         summary.walked = prog.total = len(entries)
         if verbose and errs:
             log(f"  {len(errs)} unreadable dirs/files skipped")
@@ -168,6 +190,7 @@ def run_scan(
                     client.check(
                         scan_id,
                         [{"path": e.path, "size_bytes": e.size, "mtime": _iso(datetime.fromtimestamp(e.mtime_ns / 1e9, tz=timezone.utc))} for e in chunk],
+                        need_thumbs=thumbs,
                     )
                 )
                 todo += [e for e in chunk if e.path not in unchanged]
@@ -179,7 +202,7 @@ def run_scan(
         # 3. per batch: mdls, hash, hashes/check, analyze, upload
         for i in range(0, len(todo), BATCH):
             batch = todo[i : i + BATCH]
-            prog.post("hash", batch[0].path)
+            prog.post("hash", os.path.basename(batch[0].path), force=True)
             meta = macmeta.mdls([e.path for e in batch])
             hashes: dict[str, str] = {}
             for e in batch:
@@ -187,16 +210,22 @@ def run_scan(
                     hashes[e.path] = sha256_file(e.path)
                 except OSError as ex:
                     prog.stats["errors"] += 1
+                    unreadable.append(e.path)
                     log(f"  ! {e.path}: {ex}")
-            known, with_thumb = client.hashes_check(sorted(set(hashes.values()))) if client else (set(), set())
+                prog.post("hash", os.path.basename(e.path))  # heartbeat: big files on slow disks take a while
+            known, with_thumb = client.hashes_check(sorted(set(hashes.values())), strict=full) if client else (set(), set())
 
-            # one analyze per distinct hash; parse skipped for known hashes that already have a thumb
+            # one analyze per distinct hash; known hashes are only re-parsed when they still need a thumbnail
             first_path_for: dict[str, str] = {}
             for e in batch:
                 h = hashes.get(e.path)
                 if h and h not in first_path_for:
                     first_path_for[h] = e.path
-            work = [(p, thumbs and h not in with_thumb, cfg.thumb_size, cfg.max_render_triangles) for h, p in first_path_for.items() if h not in known or h not in with_thumb]
+            work = [
+                (p, thumbs and h not in with_thumb, cfg.thumb_size, cfg.max_render_triangles)
+                for h, p in first_path_for.items()
+                if h not in known or (thumbs and h not in with_thumb)
+            ]
             paths_per_hash: dict[str, int] = {}
             for h in hashes.values():
                 paths_per_hash[h] = paths_per_hash.get(h, 0) + 1
@@ -248,7 +277,7 @@ def run_scan(
                         log(f"  ! {e.path}: {res['error']}")
             if client and files:
                 prog.post("upload", files[0]["locations"][0]["filename"], force=True)
-                r = client.files(scan_id, files)
+                r = client.files(scan_id, files, force_thumbs=full)
                 prog.stats["added"] += r.get("added", 0)
                 prog.stats["updated"] += r.get("updated", 0)
                 for h in r.get("need_thumb", []):
@@ -267,11 +296,18 @@ def run_scan(
 
         summary.added, summary.updated, summary.errors = prog.stats["added"], prog.stats["updated"], prog.stats["errors"]
         if client:
+            for i in range(0, len(unreadable), CHECK_CHUNK):
+                client.check(scan_id, [], need_thumbs=thumbs, seen=unreadable[i : i + CHECK_CHUNK])
+            # a drive that went away during the scan must not have its files marked missing
+            for r in list(summary.roots_scanned):
+                if not root_available(r):
+                    summary.roots_scanned.remove(r)
+                    summary.roots_skipped.append(r)
             client.finish(scan_id, summary.roots_scanned, summary.roots_skipped, "done")
     except KeyboardInterrupt:
         summary.status = "failed"
         summary.message = "interrupted"
-        if client:
+        if client and scan_id is not None:
             try:
                 client.finish(scan_id, summary.roots_scanned, summary.roots_skipped, "failed", "interrupted")
             except ServerError:
@@ -281,7 +317,7 @@ def run_scan(
         summary.message = f"{type(ex).__name__}: {ex}"
         if verbose:
             traceback.print_exc(file=sys.stderr)
-        if client:
+        if client and scan_id is not None:
             try:
                 client.finish(scan_id, summary.roots_scanned, summary.roots_skipped, "failed", summary.message[:500])
             except ServerError:
@@ -289,6 +325,8 @@ def run_scan(
     finally:
         if pool:
             pool.shutdown(wait=False, cancel_futures=True)
+        if own_client and client:
+            client.close()
     log(summary.line())
     return summary
 

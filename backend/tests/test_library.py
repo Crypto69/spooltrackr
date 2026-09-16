@@ -107,7 +107,7 @@ async def test_thumbs(client):
     assert sorted(r.json()["known"]) == sorted([h, H("top arm 1")]) and r.json()["with_thumb"] == [h]
     sid2 = await start(client)
     out = (await client.post(f"/api/library/scans/{sid2}/files", json={"files": [fin("servo bracket Y", "3mf", [loc(f"{DL}/servo bracket Y.3mf")])]})).json()
-    assert out["need_thumb"] == [] and out["updated"] == 1
+    assert out["need_thumb"] == [] and out["updated"] == 0  # nothing changed: not counted as updated
 
 
 async def test_check_unchanged_needs_settled_thumb(client):
@@ -269,3 +269,72 @@ async def test_token_required_when_configured(client, monkeypatch):
     # reads stay open
     assert (await client.get("/api/library/files")).status_code == 200
     assert (await client.get("/api/library/status")).status_code == 200
+
+
+async def test_stale_scan_cannot_write_or_finish_done(client):
+    sid, _ = await seed(client)
+    await client.post(f"/api/library/scans/{sid}/finish", json={"roots_scanned": [DL, RUG]})
+    old = await start(client)
+    new = await start(client)  # supersedes `old` -> stale
+    entry = {"path": f"{DL}/servo bracket Y.3mf", "size_bytes": 100, "mtime": T0.isoformat()}
+    assert (await client.post(f"/api/library/scans/{old}/check", json={"entries": [entry]})).status_code == 409
+    assert (await client.post(f"/api/library/scans/{old}/files", json={"files": []})).status_code == 409
+    assert (await client.post(f"/api/library/scans/{old}/progress", json={"done": 1})).status_code == 409
+    # a stale scan's finish can only be a failure and marks nothing missing
+    r = await client.post(f"/api/library/scans/{old}/finish", json={"roots_scanned": [DL, RUG], "status": "done"})
+    assert r.status_code == 200 and r.json()["status"] == "failed" and r.json()["missing"] == 0
+    assert (await client.get("/api/library/files")).json()["total"] == 2
+    # retried finish with the same terminal status is idempotent; a different one conflicts
+    await client.post(f"/api/library/scans/{new}/files", json={"files": [fin("servo bracket Y", "3mf", [loc(f"{DL}/servo bracket Y.3mf"), loc(f"{RUG}/servo bracket Y.3mf")]), fin("top arm 1", "stl", [loc(f"{DL}/top arm 1.stl", mtime=T0 - timedelta(days=3))])]})
+    r1 = await client.post(f"/api/library/scans/{new}/finish", json={"roots_scanned": [DL, RUG]})
+    r2 = await client.post(f"/api/library/scans/{new}/finish", json={"roots_scanned": [DL, RUG]})
+    assert r1.status_code == 200 and r2.status_code == 200 and r2.json()["status"] == "done"
+    assert (await client.post(f"/api/library/scans/{new}/finish", json={"status": "failed"})).status_code == 409
+
+
+async def test_seen_paths_are_not_marked_missing(client):
+    sid, _ = await seed(client)
+    await client.post(f"/api/library/scans/{sid}/finish", json={"roots_scanned": [DL, RUG]})
+    sid2 = await start(client)
+    # top arm 1 exists but could not be read this time: reported as seen, nothing else
+    r = await client.post(f"/api/library/scans/{sid2}/check", json={"entries": [], "seen": [f"{DL}/top arm 1.stl", f"{DL}/never-indexed.stl"]})
+    assert r.status_code == 200
+    await client.post(f"/api/library/scans/{sid2}/files", json={"files": [fin("servo bracket Y", "3mf", [loc(f"{DL}/servo bracket Y.3mf"), loc(f"{RUG}/servo bracket Y.3mf")])]})
+    r = await client.post(f"/api/library/scans/{sid2}/finish", json={"roots_scanned": [DL, RUG]})
+    assert r.json()["missing"] == 0
+    assert (await client.get("/api/library/files")).json()["total"] == 2
+
+
+async def test_settled_failures_and_full_rescan(client):
+    sid, _ = await seed(client)
+    h = H("top arm 1")
+    # CLI could not render: settled, so not asked again, and check treats it as unchanged
+    out = (await client.post(f"/api/library/scans/{sid}/files", json={"files": [{"hash": h, "kind": "stl", "meta": {"render_failed": "MemoryError"}}]})).json()
+    assert h not in out["need_thumb"]
+    r = await client.post("/api/library/hashes/check", json={"hashes": [h]})
+    assert r.json()["with_thumb"] == [h]
+    r = await client.post("/api/library/hashes/check", json={"hashes": [h], "strict": True})
+    assert r.json()["with_thumb"] == []
+    # --full asks again and clears the recorded failure once a PNG lands
+    out = (await client.post(f"/api/library/scans/{sid}/files", json={"files": [fin("top arm 1", "stl", [loc(f"{DL}/top arm 1.stl", mtime=T0 - timedelta(days=3))])], "force_thumbs": True})).json()
+    assert out["need_thumb"] == [h]
+    await client.put(f"/api/library/thumbs/{h}", content=PNG)
+    f = (await client.get("/api/library/files?q=arm")).json()["items"][0]
+    assert f["thumb_url"] and "render_failed" not in f["meta"]
+    # --no-thumbs scans: unchanged does not require a thumbnail
+    sid2 = await start(client)
+    entries = [{"path": f"{DL}/servo bracket Y.3mf", "size_bytes": 100, "mtime": T0.isoformat()}]
+    assert (await client.post(f"/api/library/scans/{sid2}/check", json={"entries": entries})).json()["unchanged"] == []
+    assert (await client.post(f"/api/library/scans/{sid2}/check", json={"entries": entries, "need_thumbs": False})).json()["unchanged"] == [f"{DL}/servo bracket Y.3mf"]
+
+
+async def test_unicode_root_prefix_and_like_escaping(client):
+    sid = await start(client)
+    root = "/Volumes/Ruggéd/100%_prints"
+    await client.post(f"/api/library/scans/{sid}/files", json={"files": [fin("a", "stl", [loc(f"{root}/a.stl")]), fin("b", "stl", [loc("/Volumes/Ruggéd/100X_prints/b.stl")])]})
+    await client.post(f"/api/library/scans/{sid}/finish", json={"roots_scanned": [root]})
+    sid2 = await start(client)
+    r = await client.post(f"/api/library/scans/{sid2}/finish", json={"roots_scanned": [root]})
+    assert r.json()["missing"] == 1  # only a.stl: the % in the root is literal, 100X_prints is another folder
+    names = {i["display_name"] for i in (await client.get("/api/library/files")).json()["items"]}
+    assert names == {"b"}

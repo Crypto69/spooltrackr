@@ -49,6 +49,23 @@ def test_volumes_root_needs_mount(tmp_path):
     assert not root_available("/Volumes/definitely-not-mounted-spoolscan")
 
 
+def test_mdls_glued_error_output_is_rejected():
+    """mdls stops at the first missing path and prints an error with no NUL: never trust that batch."""
+    out = b"(null)\0(null)a: could not find /b_missing.\n"
+    assert macmeta.parse_mdls_output(out, ["/a.stl", "/b_missing.stl", "/c.stl"]) is None
+    # a lone bare value that is not a URL is dropped rather than shown as a link
+    assert macmeta.parse_where_from("(null)a: could not find /b.") is None
+    assert macmeta.parse_where_from("https://x.y/z") == "https://x.y/z"
+
+
+def test_expand_root_is_nfc():
+    import unicodedata as u
+    from spoolscan.walk import expand_root
+
+    r = expand_root("/Volumes/" + u.normalize("NFD", "Ruggéd"))
+    assert u.is_normalized("NFC", r) and r == "/Volumes/Ruggéd"
+
+
 def test_mdls_parsing():
     out = b"2026-08-30 11:30:02 +0000\0(\n    \"https://makerworld.com/en/models/1\",\n    \"https://makerworld.com/\"\n)\0(null)\0(null)"
     res = macmeta.parse_mdls_output(out, ["/a.stl", "/b.stl"])
@@ -56,9 +73,8 @@ def test_mdls_parsing():
     assert a["date_added"].isoformat() == "2026-08-30T11:30:02+00:00"
     assert a["where_from"] == "https://makerworld.com/en/models/1"
     assert b == {"date_added": None, "where_from": None}
-    # short output (mdls choked) does not crash
-    res = macmeta.parse_mdls_output(b"", ["/a.stl"])
-    assert res["/a.stl"] == {"date_added": None, "where_from": None}
+    # short output (mdls choked) is rejected so the caller falls back per file
+    assert macmeta.parse_mdls_output(b"", ["/a.stl"]) is None
     assert macmeta.parse_where_from('"only-one"') == "only-one"
     assert macmeta.parse_date("garbage") is None
 
@@ -67,7 +83,8 @@ def test_mdls_parsing():
 def test_mdls_real_call(tmp_path):
     p = tmp_path / "x.stl"
     p.write_bytes(b"solid x\nendsolid x\n")
-    res = macmeta.mdls([str(p)])
-    assert str(p) in res and set(res[str(p)]) == {"date_added", "where_from"}
+    res = macmeta.mdls([str(p), str(tmp_path / "gone.stl")])
+    assert set(res[str(p)]) == {"date_added", "where_from"}
+    assert res[str(tmp_path / "gone.stl")] == {"date_added": None, "where_from": None}
     dt = macmeta.fallback_date_added(str(p), 0)
     assert dt.tzinfo is timezone.utc and dt.year >= 2026

@@ -25,7 +25,11 @@ const sentinel = ref(null)
 
 // ---- status / head ----
 async function loadStatus() {
-  try { status.value = await api.get('/api/library/status') } catch (e) { store.toast(e.message, 'error') }
+  try {
+    status.value = await api.get('/api/library/status')
+    // /status is the truth: if nothing is running, drop a progress event left behind by a CLI that died
+    if (!status.value.running && store.libraryScan && store.libraryScan.type !== 'finished') store.libraryScan = { type: 'finished', scan_id: store.libraryScan.scan_id, status: 'stale' }
+  } catch (e) { store.toast(e.message, 'error') }
 }
 const counts = computed(() => status.value?.counts || {})
 const neverScanned = computed(() => status.value && !status.value.last && !status.value.running && counts.value.files === 0)

@@ -10,7 +10,7 @@ import asyncio
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -56,18 +56,18 @@ def _aware(dt: datetime | None) -> datetime | None:
     return dt
 
 
-def _under(path: str, roots: Iterable[str]) -> bool:
-    for r in roots:
-        r = r.rstrip("/")
-        if path == r or path.startswith(r + "/"):
-            return True
-    return False
+def _like_escape(s: str) -> str:
+    return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+SETTLE_KEYS = ("render_skipped", "render_failed", "thumb_none")
 
 
 def thumb_settled(f: LibraryFile) -> bool:
-    """True when we should not ask the CLI for a thumbnail again."""
+    """True when we should not ask the CLI for a thumbnail again (has one, or the CLI
+    recorded why it could not make one). `--full` on the CLI side overrides this."""
     meta = f.meta or {}
-    return f.thumb_path is not None or any(k in meta for k in ("render_skipped", "render_failed", "thumb_none"))
+    return f.thumb_path is not None or any(k in meta for k in SETTLE_KEYS)
 
 
 # ---------------- scans ----------------
@@ -83,13 +83,18 @@ async def get_scan(db: AsyncSession, scan_id: int) -> LibraryScan | None:
     return await db.get(LibraryScan, scan_id)
 
 
-async def expire_stale(db: AsyncSession) -> None:
+async def expire_stale(db: AsyncSession) -> list[int]:
+    """Flip running scans without a recent heartbeat to `stale`; returns their ids."""
     cutoff = utcnow() - STALE_AFTER
-    await db.execute(
-        update(LibraryScan)
-        .where(LibraryScan.status == "running", LibraryScan.last_heartbeat_at < cutoff)
-        .values(status="stale", finished_at=utcnow(), message="no heartbeat for 5 minutes")
-    )
+    rows = (
+        await db.execute(
+            update(LibraryScan)
+            .where(LibraryScan.status == "running", LibraryScan.last_heartbeat_at < cutoff)
+            .values(status="stale", finished_at=utcnow(), message="no heartbeat for 5 minutes")
+            .returning(LibraryScan.id)
+        )
+    ).scalars().all()
+    return list(rows)
 
 
 def heartbeat(scan: LibraryScan, **fields: Any) -> None:
@@ -100,10 +105,11 @@ def heartbeat(scan: LibraryScan, **fields: Any) -> None:
 
 
 # ---------------- ingest ----------------
-async def mark_unchanged(db: AsyncSession, scan: LibraryScan, entries: list[dict]) -> list[str]:
+async def mark_unchanged(db: AsyncSession, scan: LibraryScan, entries: list[dict], need_thumbs: bool = True) -> list[str]:
     """Locations whose (path, size, mtime) still match are bumped and reported back so the
-    CLI can skip hashing them. Missing ones are resurrected. Files without a settled thumbnail
-    are deliberately NOT reported unchanged, so the CLI gets another go at rendering."""
+    CLI can skip hashing them. Missing ones are resurrected. When the CLI is rendering
+    thumbnails, files without a settled one are deliberately NOT reported unchanged, so the
+    CLI gets another go at rendering."""
     by_path = {e["path"]: e for e in entries}
     if not by_path:
         return []
@@ -120,7 +126,7 @@ async def mark_unchanged(db: AsyncSession, scan: LibraryScan, entries: list[dict
         mtime = _aware(e["mtime"])
         if loc.size_bytes != e["size_bytes"] or abs(_aware(loc.mtime) - mtime) > MTIME_TOLERANCE:
             continue
-        if not thumb_settled(loc.file):
+        if need_thumbs and not thumb_settled(loc.file):
             continue
         if loc.status != "present":
             loc.status = "present"
@@ -134,21 +140,36 @@ async def mark_unchanged(db: AsyncSession, scan: LibraryScan, entries: list[dict
     return unchanged
 
 
-async def upsert_files(db: AsyncSession, scan: LibraryScan, files: list[dict]) -> tuple[list[str], int, int]:
+async def mark_seen(db: AsyncSession, scan: LibraryScan, paths: list[str]) -> int:
+    """The CLI saw these paths but could not read them (permissions, iCloud-evicted...).
+    Bump last_seen so a successful finish does not mark them missing."""
+    if not paths:
+        return 0
+    res = await db.execute(
+        update(LibraryLocation)
+        .where(LibraryLocation.path.in_(paths))
+        .values(last_seen_scan_id=scan.id, last_seen_at=utcnow())
+    )
+    return res.rowcount or 0
+
+
+async def upsert_files(db: AsyncSession, scan: LibraryScan, files: list[dict], force_thumbs: bool = False) -> tuple[list[str], int, int]:
     """Get-or-create files by hash and locations by path. Returns (need_thumb, added, updated)."""
     added = updated = 0
     now = utcnow()
-    touched: set[int] = set()
+    touched: set[LibraryFile] = set()
     batch_files: dict[str, LibraryFile] = {}
 
-    hashes = [f["hash"] for f in files]
+    hashes = {f["hash"] for f in files}
     if hashes:
-        for row in (await db.execute(select(LibraryFile).where(LibraryFile.hash.in_(hashes)))).scalars():
+        for row in (await db.execute(select(LibraryFile).where(LibraryFile.hash.in_(list(hashes))))).scalars():
             batch_files[row.hash] = row
     paths = [loc["path"] for f in files for loc in f.get("locations", [])]
     existing_locs: dict[str, LibraryLocation] = {}
     if paths:
-        for row in (await db.execute(select(LibraryLocation).where(LibraryLocation.path.in_(paths)))).scalars():
+        for row in (
+            await db.execute(select(LibraryLocation).options(selectinload(LibraryLocation.file)).where(LibraryLocation.path.in_(paths)))
+        ).scalars():
             existing_locs[row.path] = row
 
     for fin in files:
@@ -166,31 +187,39 @@ async def upsert_files(db: AsyncSession, scan: LibraryScan, files: list[dict]) -
                 first_seen_at=now,
             )
             db.add(f)
-            await db.flush()
             batch_files[f.hash] = f
             added += 1
         else:
-            updated += 1
+            changed = False
             if fin.get("triangles") is not None and f.triangles is None:
-                f.triangles = fin["triangles"]
+                f.triangles, changed = fin["triangles"], True
             if fin.get("bbox_mm") and not f.bbox_mm:
-                f.bbox_mm = fin["bbox_mm"]
+                f.bbox_mm, changed = fin["bbox_mm"], True
             if fin.get("display_name") and not f.display_name:
-                f.display_name = fin["display_name"]
-            if meta:
-                f.meta = {**(f.meta or {}), **meta}
-        f.updated_at = now
-        touched.add(f.id)
+                f.display_name, changed = fin["display_name"], True
+            if meta and {**(f.meta or {}), **meta} != (f.meta or {}):
+                f.meta, changed = {**(f.meta or {}), **meta}, True
+            if force_thumbs:
+                f.meta = {k: v for k, v in (f.meta or {}).items() if k not in SETTLE_KEYS}
+            if changed:
+                f.updated_at = now
+                updated += 1
+        touched.add(f)
 
         for lin in fin.get("locations", []):
             loc = existing_locs.get(lin["path"])
             if loc is None:
-                loc = LibraryLocation(path=lin["path"], file_id=f.id)
+                loc = LibraryLocation(path=lin["path"], file=f)
                 db.add(loc)
                 existing_locs[loc.path] = loc
-            elif loc.file_id != f.id:
-                touched.add(loc.file_id)  # old file loses a location
-                loc.file_id = f.id
+                if f.id is not None:
+                    updated += 1  # existing file gained a location
+            elif loc.file is not f:
+                touched.add(loc.file)  # old file loses a location
+                loc.file = f
+                updated += 1
+            elif loc.status != "present":
+                updated += 1  # resurrected
             loc.folder = lin.get("folder") or os.path.dirname(lin["path"])
             loc.filename = lin.get("filename") or os.path.basename(lin["path"])
             loc.volume = (lin.get("volume") or "/")[:64]
@@ -206,9 +235,9 @@ async def upsert_files(db: AsyncSession, scan: LibraryScan, files: list[dict]) -
         if not fin.get("display_name") and not f.display_name and fin.get("locations"):
             f.display_name = os.path.splitext(fin["locations"][0].get("filename") or os.path.basename(fin["locations"][0]["path"]))[0]
 
-    await db.flush()
-    await recompute_files(db, touched)
-    need_thumb = [h for h, f in batch_files.items() if h in hashes and not thumb_settled(f)]
+    await db.flush()  # one round of batched INSERTs for every new file and location
+    await recompute_files(db, {f.id for f in touched})
+    need_thumb = [h for h, f in batch_files.items() if h in hashes and (f.thumb_path is None if force_thumbs else not thumb_settled(f))]
     return need_thumb, added, updated
 
 
@@ -239,10 +268,9 @@ async def recompute_files(db: AsyncSession, file_ids: set[int]) -> None:
     where_from: dict[int, str] = {}
     for fid, wf in wf_rows:
         where_from.setdefault(fid, wf)
-    for fid in file_ids:
-        f = await db.get(LibraryFile, fid)
-        if f is None:
-            continue
+    files = (await db.execute(select(LibraryFile).where(LibraryFile.id.in_(list(file_ids))))).scalars().all()
+    for f in files:
+        fid = f.id
         cnt, dt = stats.get(fid, (0, None))
         f.present_count = cnt
         f.date_added = dt
@@ -270,6 +298,8 @@ async def save_thumb(db: AsyncSession, hash_: str, data: bytes, source: str = "r
     await asyncio.to_thread(_write)
     f.thumb_path = thumb_rel_path(hash_)
     f.thumb_source = source if source in ("embedded", "render") else "render"
+    if f.meta and any(k in f.meta for k in SETTLE_KEYS):
+        f.meta = {k: v for k, v in f.meta.items() if k not in SETTLE_KEYS}
     f.updated_at = utcnow()
     return f
 
@@ -286,22 +316,29 @@ async def finish_scan(
     see become `missing`. A `failed` finish never marks anything missing."""
     now = utcnow()
     missing = 0
+    if scan.status == "stale":
+        status = "failed"
+        message = message or "superseded or timed out before it finished"
     if status == "done" and roots_scanned:
+        under_root = [
+            or_(LibraryLocation.path == r.rstrip("/"), LibraryLocation.path.like(_like_escape(r.rstrip("/")) + "/%", escape="\\"))
+            for r in roots_scanned
+        ]
         candidates = (
             await db.execute(
                 select(LibraryLocation).where(
                     LibraryLocation.status == "present",
                     or_(LibraryLocation.last_seen_scan_id.is_(None), LibraryLocation.last_seen_scan_id != scan.id),
+                    or_(*under_root),
                 )
             )
         ).scalars().all()
         touched: set[int] = set()
         for loc in candidates:
-            if _under(loc.path, roots_scanned):
-                loc.status = "missing"
-                loc.missing_since = now
-                touched.add(loc.file_id)
-                missing += 1
+            loc.status = "missing"
+            loc.missing_since = now
+            touched.add(loc.file_id)
+            missing += 1
         await recompute_files(db, touched)
     scan.status = "done" if status == "done" else "failed"
     scan.finished_at = now
@@ -365,8 +402,8 @@ async def get_file(db: AsyncSession, file_id: int) -> LibraryFile | None:
     ).scalar_one_or_none()
 
 
-async def status(db: AsyncSession) -> dict:
-    await expire_stale(db)
+async def status(db: AsyncSession) -> tuple[dict, list[int]]:
+    expired = await expire_stale(db)
     running = (
         await db.execute(select(LibraryScan).where(LibraryScan.status == "running").order_by(LibraryScan.started_at.desc()))
     ).scalars().first()
@@ -388,7 +425,7 @@ async def status(db: AsyncSession) -> dict:
         "running": scan_out(running) if running else None,
         "last": scan_out(last) if last else None,
         "counts": {"files": row[0], "present": row[1], "missing": row[2], "stl": row[3], "3mf": row[4]},
-    }
+    }, expired
 
 
 # ---------------- serialisers ----------------

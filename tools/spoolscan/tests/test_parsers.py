@@ -27,6 +27,18 @@ def test_binary_starting_with_solid(cube):
     assert stl.parse(data).shape == (12, 3, 3)
 
 
+def test_binary_solid_header_with_trailing_newline(cube):
+    """Size formula off by one byte AND a 'solid' header: must still be read as binary."""
+    data = binary_stl(cube, header=b"solid part") + b"\n"
+    assert not stl.is_binary(data)
+    assert stl.parse(data).shape == (12, 3, 3)
+
+
+def test_ascii_with_bom(cube):
+    t = stl.parse(b"\xef\xbb\xbf" + ascii_stl(cube))
+    assert t.shape == (12, 3, 3) and stl.bbox_mm(t) == [10.0, 10.0, 10.0]
+
+
 def test_truncated_binary_is_partial_not_crash(cube):
     data = binary_stl(cube)[: 84 + 50 * 5 + 20]
     t = stl.parse(data)
@@ -164,6 +176,26 @@ def test_3mf_attribute_order_and_extra_attrs():
         m = t.mesh()
         assert m.shape == (2, 3, 3)
         assert m[1, 2].tolist() == [0.0, 0.0, 0.0]
+
+
+def test_3mf_fast_path_is_used(monkeypatch, cube):
+    """The <triangles> wrapper must not trip the fast-regex sanity count."""
+    import spoolscan.threemf as tm
+
+    calls = []
+
+    class Spy:
+        def __init__(self, rx):
+            self.rx = rx
+
+        def findall(self, *a, **k):
+            calls.append(1)
+            return self.rx.findall(*a, **k)
+
+    monkeypatch.setattr(tm, "_ATTR", Spy(tm._ATTR))
+    with ThreeMF(simple_3mf(cube)) as t:
+        assert t.mesh().shape == (12, 3, 3)
+    assert calls == []  # slow attribute path never ran
 
 
 def test_parse_transform_row_vector():

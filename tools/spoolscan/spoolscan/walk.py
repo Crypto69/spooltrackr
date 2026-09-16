@@ -20,7 +20,8 @@ def nfc(s: str) -> str:
 
 
 def expand_root(root: str) -> str:
-    return os.path.abspath(os.path.expanduser(root))
+    """Absolute, ~-expanded and NFC-normalised, so it compares equal to the entry paths."""
+    return nfc(os.path.abspath(os.path.expanduser(root)))
 
 
 def root_available(root: str) -> bool:

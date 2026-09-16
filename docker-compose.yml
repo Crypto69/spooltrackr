@@ -15,6 +15,8 @@ services:
       SPOOL_PRINTER_HOST: ${SPOOL_PRINTER_HOST:-}
       SPOOL_PRINTER_SERIAL: ${SPOOL_PRINTER_SERIAL:-}
       SPOOL_PRINTER_ACCESS_CODE: ${SPOOL_PRINTER_ACCESS_CODE:-}
+      # Optional shared secret for the file-library ingest endpoints (spoolscan sends it as X-Spool-Token)
+      SPOOL_LIBRARY_TOKEN: ${SPOOL_LIBRARY_TOKEN:-}
     volumes:
       - ./data/library:/data/library
     depends_on:

@@ -26,6 +26,7 @@ export const useStore = defineStore('main', {
       await Promise.all([this.refreshState(), this.refreshSpools()])
       this.loaded = true
       api.get('/api/version').then((v) => (this.version = v)).catch(() => {})
+      api.get('/api/library/status').then((s) => { if (s.running) this.libraryScan = { type: 'progress', ...s.running, scan_id: s.running.id } }).catch(() => {})
       this.connect()
     },
     async refreshState() {
@@ -66,7 +67,12 @@ export const useStore = defineStore('main', {
       es.addEventListener('print', () => this.refreshState())
       es.addEventListener('printer', (e) => { this.printer = JSON.parse(e.data); })
       es.addEventListener('toast', (e) => { const d = JSON.parse(e.data); this.toast(d.text, d.kind) })
-      es.addEventListener('library', (e) => { this.libraryScan = JSON.parse(e.data) })
+      es.addEventListener('library', (e) => {
+        const d = JSON.parse(e.data)
+        // a stale/finished event for an older scan must not hide a newer running one
+        if (d.type === 'finished' && this.libraryScan && this.libraryScan.scan_id !== d.scan_id && this.libraryScan.type !== 'finished') return
+        this.libraryScan = d
+      })
       es.onerror = () => { this.printer = { ...this.printer, message: 'Reconnecting to server…' } }
       es.onopen = () => this.refreshState()
     },

@@ -21,29 +21,37 @@ def is_binary(data: bytes) -> bool:
     return len(data) == 84 + 50 * n
 
 
+def _binary_tris(data: bytes, n: int) -> np.ndarray:
+    return np.frombuffer(data, dtype=BINARY_DT, count=n, offset=84)["v"].astype(np.float32, copy=True)
+
+
 def parse(data: bytes) -> np.ndarray:
-    """Return triangles as (N,3,3) float32. Raises StlError on garbage."""
+    """Return triangles as (N,3,3) float32. Raises StlError on garbage.
+
+    Order of trust: exact binary size formula > ASCII facets actually present > binary with a
+    padded/truncated tail. A "solid" header alone proves nothing (many binary exporters use it)."""
+    if data.startswith(b"\xef\xbb\xbf"):
+        data = data[3:]
     if len(data) >= 84 and is_binary(data):
         (n,) = struct.unpack("<I", data[80:84])
-        tris = np.frombuffer(data, dtype=BINARY_DT, count=n, offset=84)["v"].astype(np.float32, copy=True)
+        tris = _binary_tris(data, n)
     else:
-        head = data[:512].lstrip()
-        if not head.lower().startswith(b"solid") and len(data) >= 84:
-            # Looks binary but the size formula failed: truncated or padded file.
+        looks_ascii = data[:512].lstrip().lower().startswith(b"solid")
+        nums = _VERTEX.findall(data) if looks_ascii or len(data) < 84 else []
+        if nums:
+            arr = np.array(nums, dtype=np.float32)
+            arr = arr[: len(arr) - len(arr) % 3]
+            tris = arr.reshape(-1, 3, 3)
+        elif looks_ascii and b"endsolid" in data.lower():
+            return np.zeros((0, 3, 3), dtype=np.float32)  # "solid x / endsolid x": an empty ASCII solid
+        elif len(data) >= 84:
             (n,) = struct.unpack("<I", data[80:84])
             usable = min(n, (len(data) - 84) // 50)
             if usable <= 0:
                 raise StlError("truncated binary STL")
-            tris = np.frombuffer(data, dtype=BINARY_DT, count=usable, offset=84)["v"].astype(np.float32, copy=True)
+            tris = _binary_tris(data, usable)
         else:
-            nums = _VERTEX.findall(data)
-            if not nums:
-                if head.lower().startswith(b"solid"):
-                    return np.zeros((0, 3, 3), dtype=np.float32)
-                raise StlError("not an STL file")
-            arr = np.array(nums, dtype=np.float32)
-            arr = arr[: len(arr) - len(arr) % 3]
-            tris = arr.reshape(-1, 3, 3)
+            raise StlError("not an STL file")
     if len(tris):
         ok = np.isfinite(tris).all(axis=(1, 2))
         if not ok.all():

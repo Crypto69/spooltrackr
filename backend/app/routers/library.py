@@ -29,10 +29,14 @@ async def ingest_token(x_spool_token: str | None = Header(default=None)) -> None
         raise HTTPException(401, "missing or bad X-Spool-Token")
 
 
-async def load_scan(scan_id: int, db: AsyncSession) -> Any:
+async def load_scan(scan_id: int, db: AsyncSession, require_running: bool = True) -> Any:
+    """Ingest endpoints only accept a running scan: once a scan is stale (superseded or no
+    heartbeat) its walk is untrustworthy and must not touch last_seen or mark anything missing."""
     scan = await lib.get_scan(db, scan_id)
     if scan is None:
         raise HTTPException(404, "unknown scan")
+    if require_running and scan.status != "running":
+        raise HTTPException(409, f"scan is {scan.status}")
     return scan
 
 
@@ -61,10 +65,13 @@ class CheckEntry(BaseModel):
 
 class CheckIn(BaseModel):
     entries: list[CheckEntry] = Field(default_factory=list, max_length=1000)
+    need_thumbs: bool = True  # false => a --no-thumbs scan; unchanged does not require a thumbnail
+    seen: list[str] = Field(default_factory=list, max_length=1000)  # present but unreadable: keep, do not mark missing
 
 
 class HashesIn(BaseModel):
     hashes: list[str] = Field(default_factory=list, max_length=5000)
+    strict: bool = False  # true => with_thumb only lists hashes that really have a PNG (--full)
 
 
 class LocationIn(BaseModel):
@@ -92,6 +99,7 @@ class FileIn(BaseModel):
 
 class FilesIn(BaseModel):
     files: list[FileIn] = Field(default_factory=list, max_length=100)
+    force_thumbs: bool = False  # --full: ask for a thumbnail even if an earlier attempt was recorded as impossible
 
 
 class FinishIn(BaseModel):
@@ -113,8 +121,6 @@ async def start_scan(body: ScanStart, db: AsyncSession = Depends(get_session)):
 @router.post("/scans/{scan_id}/progress", dependencies=[Depends(ingest_token)])
 async def progress(scan_id: int, body: Progress, db: AsyncSession = Depends(get_session)):
     scan = await load_scan(scan_id, db)
-    if scan.status != "running":
-        raise HTTPException(409, f"scan is {scan.status}")
     lib.heartbeat(scan, **body.model_dump())
     await db.commit()
     bus.publish(
@@ -138,7 +144,8 @@ async def progress(scan_id: int, body: Progress, db: AsyncSession = Depends(get_
 @router.post("/scans/{scan_id}/check", dependencies=[Depends(ingest_token)])
 async def check(scan_id: int, body: CheckIn, db: AsyncSession = Depends(get_session)):
     scan = await load_scan(scan_id, db)
-    unchanged = await lib.mark_unchanged(db, scan, [e.model_dump() for e in body.entries])
+    unchanged = await lib.mark_unchanged(db, scan, [e.model_dump() for e in body.entries], body.need_thumbs)
+    await lib.mark_seen(db, scan, body.seen)
     lib.heartbeat(scan)
     await db.commit()
     return {"unchanged": unchanged}
@@ -149,20 +156,21 @@ async def hashes_check(body: HashesIn, db: AsyncSession = Depends(get_session)):
     if not body.hashes:
         return {"known": [], "with_thumb": []}
     rows = (await db.execute(select(LibraryFile).where(LibraryFile.hash.in_(body.hashes)))).scalars().all()
-    return {"known": [f.hash for f in rows], "with_thumb": [f.hash for f in rows if lib.thumb_settled(f)]}
+    settled = (lambda f: f.thumb_path is not None) if body.strict else lib.thumb_settled
+    return {"known": [f.hash for f in rows], "with_thumb": [f.hash for f in rows if settled(f)]}
 
 
 @router.post("/scans/{scan_id}/files", dependencies=[Depends(ingest_token)])
 async def ingest_files(scan_id: int, body: FilesIn, db: AsyncSession = Depends(get_session)):
     scan = await load_scan(scan_id, db)
-    need_thumb, added, updated = await lib.upsert_files(db, scan, [f.model_dump() for f in body.files])
+    need_thumb, added, updated = await lib.upsert_files(db, scan, [f.model_dump() for f in body.files], body.force_thumbs)
     lib.heartbeat(scan)
     await db.commit()
     return {"need_thumb": need_thumb, "added": added, "updated": updated}
 
 
 @router.put("/thumbs/{hash_}", dependencies=[Depends(ingest_token)])
-async def put_thumb(hash_: str, request: Request, db: AsyncSession = Depends(get_session), source: str = "render"):
+async def put_thumb(hash_: str, request: Request, db: AsyncSession = Depends(get_session), source: Literal["embedded", "render"] = "render"):
     if len(hash_) != 64:
         raise HTTPException(404, "unknown hash")
     data = await request.body()
@@ -180,8 +188,10 @@ async def put_thumb(hash_: str, request: Request, db: AsyncSession = Depends(get
 
 @router.post("/scans/{scan_id}/finish", dependencies=[Depends(ingest_token)])
 async def finish(scan_id: int, body: FinishIn, db: AsyncSession = Depends(get_session)):
-    scan = await load_scan(scan_id, db)
-    if scan.status not in ("running", "stale"):
+    scan = await load_scan(scan_id, db, require_running=False)
+    if scan.status in ("done", "failed"):
+        if scan.status == body.status:
+            return lib.scan_out(scan)  # retried finish after a timeout: idempotent
         raise HTTPException(409, f"scan already {scan.status}")
     scan = await lib.finish_scan(db, scan, body.roots_scanned, body.roots_skipped, body.status, body.message)
     await db.commit()
@@ -256,6 +266,8 @@ async def get_thumb(hash_: str):
 
 @router.get("/status")
 async def status(db: AsyncSession = Depends(get_session)):
-    out = await lib.status(db)
+    out, expired = await lib.status(db)
     await db.commit()
+    for sid in expired:
+        bus.publish("library", {"type": "finished", "scan_id": sid, "status": "stale"})
     return out

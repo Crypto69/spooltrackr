@@ -31,6 +31,8 @@ _VERTEX_ANY = re.compile(rb"<vertex\b([^>]*)>")
 _TRI_FAST = re.compile(rb'<triangle\s+v1="(\d+)"\s+v2="(\d+)"\s+v3="(\d+)"')
 _TRI_ANY = re.compile(rb"<triangle\b([^>]*)>")
 _ATTR = re.compile(rb'([a-zA-Z0-9_:]+)="([^"]*)"')
+_VERTEX_TAG = re.compile(rb"<vertex\b")
+_TRI_TAG = re.compile(rb"<triangle\b")
 _PLATE_PNG = re.compile(r"^Metadata/plate_(\d+)\.png$")
 _PLATE_GCODE = re.compile(r"^Metadata/plate_(\d+)\.gcode$")
 
@@ -74,7 +76,7 @@ def parse_transform(s: str | None) -> np.ndarray:
 
 def _parse_mesh(blob: bytes) -> np.ndarray:
     vm = _VERTEX_FAST.findall(blob)
-    if len(vm) != blob.count(b"<vertex"):
+    if len(vm) != len(_VERTEX_TAG.findall(blob)):
         vm = []
         for m in _VERTEX_ANY.finditer(blob):
             a = dict(_ATTR.findall(m.group(1)))
@@ -83,7 +85,7 @@ def _parse_mesh(blob: bytes) -> np.ndarray:
         return np.zeros((0, 3, 3), dtype=np.float32)
     verts = np.array(vm, dtype="S32").astype(np.float64)
     tm = _TRI_FAST.findall(blob)
-    if len(tm) != blob.count(b"<triangle"):
+    if len(tm) != len(_TRI_TAG.findall(blob)):
         tm = []
         for m in _TRI_ANY.finditer(blob):
             a = dict(_ATTR.findall(m.group(1)))
