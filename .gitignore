@@ -11,3 +11,4 @@ data/
 *.log
 .DS_Store
 ../spooltrackr-private/
+*.egg-info/
