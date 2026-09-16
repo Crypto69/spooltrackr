@@ -1,5 +1,6 @@
 import asyncio
 import os
+import tempfile
 
 import pytest
 import pytest_asyncio
@@ -7,6 +8,7 @@ import pytest_asyncio
 TEST_DB = os.environ.get("SPOOL_TEST_DATABASE_URL", "postgresql+asyncpg://spool:spool@localhost:5433/spooltrackr_test")
 os.environ["SPOOL_DATABASE_URL"] = TEST_DB
 os.environ["SPOOL_PRINTER_MODE"] = "mock"
+os.environ.setdefault("SPOOL_DATA_DIR", tempfile.mkdtemp(prefix="spool-test-"))
 
 
 async def _ensure_test_db():

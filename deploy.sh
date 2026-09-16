@@ -45,7 +45,7 @@ fi
 BUILD_TIME="$(date -u +%Y-%m-%dT%H:%MZ)"
 export GIT_SHA BUILD_TIME
 chmod -R a+rX . 2>/dev/null || true   # TOS share ACLs strip modes on pull
-mkdir -p data/pg
+mkdir -p data/pg data/library
 echo "building spooltrackr ${GIT_SHA} (${BUILD_TIME})"
 docker compose build
 docker compose up -d

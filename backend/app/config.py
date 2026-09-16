@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     printer_serial: str = ""
     printer_access_code: str = ""
 
+    # File library (STL/3MF catalogue fed by the `spoolscan` Mac CLI).
+    library_token: str = ""  # optional shared secret; empty = no auth on ingest endpoints
+    library_thumb_max_bytes: int = 2_000_000
+
     build_sha: str = "dev"
     build_time: str = "dev"
     log_level: str = "INFO"

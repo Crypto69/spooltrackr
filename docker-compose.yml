@@ -15,6 +15,8 @@ services:
       SPOOL_PRINTER_HOST: ${SPOOL_PRINTER_HOST:-}
       SPOOL_PRINTER_SERIAL: ${SPOOL_PRINTER_SERIAL:-}
       SPOOL_PRINTER_ACCESS_CODE: ${SPOOL_PRINTER_ACCESS_CODE:-}
+    volumes:
+      - ./data/library:/data/library
     depends_on:
       db:
         condition: service_healthy
