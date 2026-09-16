@@ -14,6 +14,7 @@ export const useStore = defineStore('main', {
     loaded: false,
     sse: null,
     version: null,
+    libraryScan: null,
   }),
   getters: {
     spoolById: (s) => (id) => s.spools.find((x) => x.id === id),
@@ -65,6 +66,7 @@ export const useStore = defineStore('main', {
       es.addEventListener('print', () => this.refreshState())
       es.addEventListener('printer', (e) => { this.printer = JSON.parse(e.data); })
       es.addEventListener('toast', (e) => { const d = JSON.parse(e.data); this.toast(d.text, d.kind) })
+      es.addEventListener('library', (e) => { this.libraryScan = JSON.parse(e.data) })
       es.onerror = () => { this.printer = { ...this.printer, message: 'Reconnecting to server…' } }
       es.onopen = () => this.refreshState()
     },

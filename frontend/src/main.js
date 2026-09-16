@@ -8,6 +8,7 @@ import InventoryView from './views/InventoryView.vue'
 import AmsView from './views/AmsView.vue'
 import SpoolDetailView from './views/SpoolDetailView.vue'
 import PrintsView from './views/PrintsView.vue'
+import FilesView from './views/FilesView.vue'
 import CatalogView from './views/CatalogView.vue'
 import SettingsView from './views/SettingsView.vue'
 
@@ -18,6 +19,7 @@ const router = createRouter({
     { path: '/ams', name: 'ams', component: AmsView },
     { path: '/spools/:id', name: 'spool', component: SpoolDetailView, props: true },
     { path: '/prints', name: 'prints', component: PrintsView },
+    { path: '/files', name: 'files', component: FilesView },
     { path: '/catalog', name: 'catalog', component: CatalogView },
     { path: '/settings', name: 'settings', component: SettingsView },
   ],

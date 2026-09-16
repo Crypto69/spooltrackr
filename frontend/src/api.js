@@ -40,3 +40,16 @@ export function levelClass(pct, th = { low_pct: 20 }) {
   if (pct <= th.low_pct) return 'warn'
   return ''
 }
+export function fmtBytes(n) {
+  if (n === null || n === undefined) return '—'
+  n = Number(n)
+  if (n < 1000) return `${n} B`
+  const units = ['kB', 'MB', 'GB', 'TB']
+  let i = -1
+  do { n /= 1000; i++ } while (n >= 1000 && i < units.length - 1)
+  return `${n < 10 ? n.toFixed(1) : Math.round(n)} ${units[i]}`
+}
+export function shortPath(p) {
+  if (!p) return ''
+  return p.replace(/^\/Users\/[^/]+(?=\/|$)/, '~')
+}

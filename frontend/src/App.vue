@@ -9,6 +9,7 @@ const nav = [
   { to: '/', label: 'Inventory' },
   { to: '/ams', label: 'AMS' },
   { to: '/prints', label: 'Prints' },
+  { to: '/files', label: 'Files' },
   { to: '/catalog', label: 'Catalog' },
   { to: '/settings', label: 'Settings' },
 ]
@@ -26,6 +27,7 @@ const nav = [
         <span v-if="n.to === '/ams' && store.needsIdentification.length" class="dot warn" :title="`${store.needsIdentification.length} slot(s) need identifying`"></span>
         <span v-else-if="n.to === '/prints' && store.unresolvedPrints" class="dot warn" :title="`${store.unresolvedPrints} unresolved print(s)`"></span>
         <span v-else-if="n.to === '/' && store.lowCount" class="dot fail" :title="`${store.lowCount} low spool(s)`"></span>
+        <span v-else-if="n.to === '/files' && (store.libraryScan?.type === 'progress' || store.libraryScan?.type === 'started')" class="dot warn" title="File scan running"></span>
       </router-link>
     </nav>
     <div class="status" data-test="printer-status">
