@@ -134,17 +134,23 @@ async def link_spools(db: AsyncSession) -> int:
     return linked
 
 
-async def sync_sunlu(db: AsyncSession) -> dict:
+async def sync_sunlu(db: AsyncSession, store_products: list[dict] | None = None) -> dict:
     """Sunlu: specs and hex colours from SpoolmanDB, pictures/prices/stock from store.sunlu.com.
-    Either source may fail on its own; the other still lands."""
+    Either source may fail on its own; the other still lands.
+
+    store_products: the store's /products.json "products" list, fetched by the caller. The store
+    rate-limits some clients (the NAS container got 429 on every try while a Mac on the same
+    line was served), so the feed can be fetched elsewhere and handed in."""
     s = await get_settings(db)
     now = datetime.now(timezone.utc)
     stats = {"products": 0, "variants_new": 0, "variants_updated": 0, "missing": [], "spools_linked": 0}
     log_lines: list[str] = []
-    fetched: dict[str, object] = {}
+    fetched: dict[str, object] = {} if store_products is None else {"Store": store_products}
     # No User-Agent override: the Sunlu store blocks a made-up browser name and accepts an honest client.
     async with httpx.AsyncClient(follow_redirects=True, timeout=60) as client:
         for source, fetch in (("SpoolmanDB", sunlu.fetch_spoolmandb), ("Store", sunlu.fetch_store)):
+            if source in fetched:
+                continue
             try:
                 fetched[source] = await fetch(client)
             except (httpx.HTTPError, ValueError) as e:

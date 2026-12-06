@@ -278,8 +278,10 @@ def build_catalog(spoolmandb: dict | None, store_products: list[dict] | None, re
     return list(products.values()), log
 
 
-async def _get_json(client: httpx.AsyncClient, url: str, params: dict | None = None, tries: int = 4):
-    """GET that waits and tries again when told 429 Too Many Requests (the store rate-limits per IP)."""
+async def _get_json(client: httpx.AsyncClient, url: str, params: dict | None = None, tries: int = 3):
+    """GET that waits and tries again on a short 429 Too Many Requests. A long Retry-After (the
+    store's "local_rate_limited" asks for 60 s and keeps asking) is not waited out: give up, do
+    not keep knocking. The store feed can then be handed to the sync instead; see sync_sunlu."""
     delay = 5.0
     for attempt in range(tries):
         r = await client.get(url, params=params)
@@ -289,7 +291,9 @@ async def _get_json(client: httpx.AsyncClient, url: str, params: dict | None = N
             wait = float(r.headers.get("retry-after", delay))
         except ValueError:  # Retry-After may be a date
             wait = delay
-        await asyncio.sleep(min(wait, 60))
+        if wait > 30:
+            break
+        await asyncio.sleep(wait)
         delay *= 2
     r.raise_for_status()
     return r.json()

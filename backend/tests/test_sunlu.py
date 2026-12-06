@@ -122,20 +122,24 @@ async def test_fetch_store_waits_out_a_rate_limit(monkeypatch):
             return httpx.Response(429, headers={"retry-after": "2"} if len(calls) == 1 else {})
         return httpx.Response(200, json={"products": STORE})
 
+    def shop_says_wait_a_minute(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        return httpx.Response(429, headers={"retry-after": "60"}, text="local_rate_limited")
+
     monkeypatch.setattr(sunlu.asyncio, "sleep", no_sleep)
     async with httpx.AsyncClient(transport=httpx.MockTransport(shop)) as client:
         assert len(await sunlu.fetch_store(client)) == len(STORE)
         assert waits == [2.0, 10.0] and len(calls) == 3  # Retry-After first, then our own growing pause
 
-        calls.clear()
-        always_429 = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(429)))
+    # A long Retry-After is not waited out and not hammered: one request, then the error.
+    calls.clear(), waits.clear()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(shop_says_wait_a_minute)) as client:
         try:
-            await sunlu.fetch_store(always_429)
+            await sunlu.fetch_store(client)
             raise AssertionError("expected the 429 to surface")
         except httpx.HTTPStatusError as e:
             assert e.response.status_code == 429
-        finally:
-            await always_429.aclose()
+    assert len(calls) == 1 and waits == []
 
 
 def _fake_sources(monkeypatch, spoolmandb=SPOOLMANDB, store=STORE):
@@ -196,3 +200,16 @@ async def test_sync_sunlu_survives_one_source_failing(client, monkeypatch):
     assert r.status_code == 502 and "Sunlu sync failed" in r.json()["detail"]
 
     assert (await client.post("/api/catalog/sync?source=nope")).status_code == 422
+
+
+async def test_sync_sunlu_accepts_a_store_feed_from_the_caller(client, monkeypatch):
+    """Server cannot reach the store (rate-limited): the feed fetched elsewhere is posted as the body."""
+    _fake_sources(monkeypatch, store=httpx.ConnectError("must not be called"))
+    r = await client.post("/api/catalog/sync?source=sunlu", json={"products": STORE})
+    assert r.status_code == 200 and r.json()["missing"] == []
+    by = {p["name"]: p for p in (await client.get("/api/catalog/products")).json()}
+    assert "Sunlu Easy ABS" in by  # a store-only line
+    black = next(v for v in by["Sunlu PLA+ 2.0"]["variants"] if v["colour_name"] == "Black")
+    assert black["colour_hex"] == "000000" and black["image_url"].startswith("https://cdn.shopify.com/")
+    # the UI's plain click (empty body) still fetches for itself
+    assert (await client.post("/api/catalog/sync?source=sunlu", json={})).json()["missing"] == ["Store"]

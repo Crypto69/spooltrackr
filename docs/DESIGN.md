@@ -136,6 +136,19 @@ without a hex (set it with the colour picker). Either source may fail on its
 own. The store's Cloudflare blocks a fake browser User-Agent, so this sync
 sends httpx's own.
 
+The store also rate-limits some clients outright: the NAS container gets
+`429 local_rate_limited` (Retry-After 60, on every try) while a Mac on the
+same line is served. The sync does not wait that out or disguise itself; it
+reports "Store could not be read" and lands SpoolmanDB only. To get the
+pictures and store-only lines anyway, fetch the feed where it is served and
+hand it over as the request body:
+
+```
+curl -s "https://store.sunlu.com/products.json?limit=250" \
+  | curl -s -X POST -H 'Content-Type: application/json' --data-binary @- \
+    "http://<nas>:8322/api/catalog/sync?source=sunlu"
+```
+
 ## 5. API (all under `/api`)
 
 ```

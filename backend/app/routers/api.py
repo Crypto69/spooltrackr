@@ -558,10 +558,16 @@ async def patch_variant(variant_id: int, body: dict[str, Any], db: AsyncSession 
     return variant_out(v)
 
 
+class SyncIn(BaseModel):
+    """Optional: Sunlu's store feed (the body of store.sunlu.com/products.json), for when the server cannot fetch it."""
+
+    products: list[dict[str, Any]] | None = None
+
+
 @router.post("/catalog/sync")
-async def sync(source: Literal["bambu", "sunlu"] = "bambu", db: AsyncSession = Depends(get_session)):
+async def sync(source: Literal["bambu", "sunlu"] = "bambu", body: SyncIn | None = None, db: AsyncSession = Depends(get_session)):
     try:
-        stats = await (catalog.sync_sunlu(db) if source == "sunlu" else catalog.sync_catalog(db))
+        stats = await (catalog.sync_sunlu(db, body.products if body else None) if source == "sunlu" else catalog.sync_catalog(db))
     except catalog.SyncFailed as e:
         raise HTTPException(502, str(e))
     bus.publish("catalog", stats)
