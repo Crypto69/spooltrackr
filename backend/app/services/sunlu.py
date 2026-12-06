@@ -15,6 +15,7 @@ User-Agent (403) and lets an honest client through. Do not send store.UA.
 """
 from __future__ import annotations
 
+import asyncio
 import re
 from collections import Counter
 from dataclasses import dataclass, field
@@ -277,19 +278,32 @@ def build_catalog(spoolmandb: dict | None, store_products: list[dict] | None, re
     return list(products.values()), log
 
 
-async def fetch_spoolmandb(client: httpx.AsyncClient) -> dict:
-    r = await client.get(SPOOLMANDB_URL)
+async def _get_json(client: httpx.AsyncClient, url: str, params: dict | None = None, tries: int = 4):
+    """GET that waits and tries again when told 429 Too Many Requests (the store rate-limits per IP)."""
+    delay = 5.0
+    for attempt in range(tries):
+        r = await client.get(url, params=params)
+        if r.status_code != 429 or attempt == tries - 1:
+            break
+        try:
+            wait = float(r.headers.get("retry-after", delay))
+        except ValueError:  # Retry-After may be a date
+            wait = delay
+        await asyncio.sleep(min(wait, 60))
+        delay *= 2
     r.raise_for_status()
     return r.json()
+
+
+async def fetch_spoolmandb(client: httpx.AsyncClient) -> dict:
+    return await _get_json(client, SPOOLMANDB_URL)
 
 
 async def fetch_store(client: httpx.AsyncClient) -> list[dict]:
     """Every product in the shop. One page of 250 covers it today; keep going until a short page."""
     out: list[dict] = []
     for page in range(1, 11):
-        r = await client.get(f"{STORE_URL}/products.json", params={"limit": 250, "page": page})
-        r.raise_for_status()
-        batch = r.json().get("products", [])
+        batch = (await _get_json(client, f"{STORE_URL}/products.json", {"limit": 250, "page": page})).get("products", [])
         out += batch
         if len(batch) < 250:
             break

@@ -109,6 +109,35 @@ def test_build_catalog_region_and_single_source():
     assert {"Sunlu PLA+", "Sunlu Easy ABS"} <= {p.name for p in only_store}
 
 
+async def test_fetch_store_waits_out_a_rate_limit(monkeypatch):
+    """The NAS got '429 Too Many Requests' on its first real sync and lost every store-only line."""
+    waits, calls = [], []
+
+    async def no_sleep(seconds):
+        waits.append(seconds)
+
+    def shop(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        if len(calls) <= 2:
+            return httpx.Response(429, headers={"retry-after": "2"} if len(calls) == 1 else {})
+        return httpx.Response(200, json={"products": STORE})
+
+    monkeypatch.setattr(sunlu.asyncio, "sleep", no_sleep)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(shop)) as client:
+        assert len(await sunlu.fetch_store(client)) == len(STORE)
+        assert waits == [2.0, 10.0] and len(calls) == 3  # Retry-After first, then our own growing pause
+
+        calls.clear()
+        always_429 = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(429)))
+        try:
+            await sunlu.fetch_store(always_429)
+            raise AssertionError("expected the 429 to surface")
+        except httpx.HTTPStatusError as e:
+            assert e.response.status_code == 429
+        finally:
+            await always_429.aclose()
+
+
 def _fake_sources(monkeypatch, spoolmandb=SPOOLMANDB, store=STORE):
     async def get(value):
         if isinstance(value, Exception):
