@@ -220,7 +220,10 @@ class BambuPrinter:
     def _on_connect(self, client, userdata, flags, reason_code, properties=None):
         if reason_code != 0:
             self.status.connected = False
-            self.status.message = f"MQTT refused: {reason_code}"
+            hint = ""
+            if str(reason_code) in ("Not authorized", "Bad user name or password"):
+                hint = " - check the access code on the printer screen, and that LAN Only + Developer Mode are on"
+            self.status.message = f"MQTT refused: {reason_code}{hint}"
             log.warning("MQTT connect refused: %s", reason_code)
             return
         self.status.connected = True
@@ -232,7 +235,10 @@ class BambuPrinter:
 
     def _on_disconnect(self, client, userdata, flags, reason_code, properties=None):
         self.status.connected = False
-        self.status.message = f"Disconnected ({reason_code})"
+        # A refused CONNECT is followed by a generic "Unspecified error" disconnect;
+        # keep the refusal reason so the UI shows why.
+        if not self.status.message.startswith("MQTT refused"):
+            self.status.message = f"Disconnected ({reason_code})"
         log.warning("MQTT disconnected: %s", reason_code)
 
     def _on_message(self, client, userdata, msg):
