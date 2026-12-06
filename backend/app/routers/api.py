@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -510,7 +510,7 @@ def event_out(e: SpoolEvent) -> dict:
 
 @router.get("/catalog/products")
 async def products(db: AsyncSession = Depends(get_session)):
-    rows = (await db.execute(select(FilamentProduct).options(selectinload(FilamentProduct.variants)).order_by(FilamentProduct.material, FilamentProduct.name))).scalars().all()
+    rows = (await db.execute(select(FilamentProduct).options(selectinload(FilamentProduct.variants)).order_by(FilamentProduct.brand, FilamentProduct.material, FilamentProduct.name))).scalars().all()
     out = []
     for p in rows:
         d = product_out(p)
@@ -559,8 +559,11 @@ async def patch_variant(variant_id: int, body: dict[str, Any], db: AsyncSession 
 
 
 @router.post("/catalog/sync")
-async def sync(db: AsyncSession = Depends(get_session)):
-    stats = await catalog.sync_catalog(db)
+async def sync(source: Literal["bambu", "sunlu"] = "bambu", db: AsyncSession = Depends(get_session)):
+    try:
+        stats = await (catalog.sync_sunlu(db) if source == "sunlu" else catalog.sync_catalog(db))
+    except catalog.SyncFailed as e:
+        raise HTTPException(502, str(e))
     bus.publish("catalog", stats)
     return stats
 

@@ -11,7 +11,7 @@ const form = ref({
   starting_weight_g: 1000, remaining_g: null, opened: false, notes: '', variant_id: null, product_id: null, image_url: null,
   ...(props.initial || {}),
 })
-const mode = ref(form.value.brand === 'Bambu Lab' ? 'bambu' : 'other')
+const mode = ref(form.value.brand === 'Bambu Lab' || form.value.product_id ? 'bambu' : 'other') // 'bambu' = picked from the catalog (any brand)
 const selProduct = ref(form.value.product_id || null)
 const selVariant = ref(form.value.variant_id || null)
 
@@ -21,7 +21,7 @@ const variants = computed(() => products.value.find((p) => p.id === selProduct.v
 
 watch(selProduct, (id) => {
   const p = products.value.find((x) => x.id === id)
-  if (p) { form.value.subtype = p.name; form.value.material = p.material; form.value.product_id = p.id; form.value.brand = 'Bambu Lab' }
+  if (p) { form.value.subtype = p.name; form.value.material = p.material; form.value.product_id = p.id; form.value.brand = p.brand }
   if (!variants.value.some((v) => v.id === selVariant.value)) selVariant.value = null
 })
 watch(selVariant, (id) => {
@@ -29,7 +29,7 @@ watch(selVariant, (id) => {
   form.value.variant_id = v ? v.id : null
   if (v) { form.value.colour_name = v.colour_name; form.value.colour_hex = v.colour_hex || form.value.colour_hex; form.value.image_url = v.image_url }
 })
-watch(mode, (m) => { if (m === 'other') { form.value.variant_id = null; form.value.product_id = null; if (form.value.brand === 'Bambu Lab') form.value.brand = '' } })
+watch(mode, (m) => { if (m === 'other') { form.value.variant_id = null; form.value.product_id = null; if (products.value.some((p) => p.brand === form.value.brand)) form.value.brand = '' } })
 
 function submit() {
   const out = { ...form.value }
@@ -41,7 +41,7 @@ function submit() {
 <template>
   <form @submit.prevent="submit" data-test="spool-form">
     <div class="field row">
-      <label class="row"><input type="radio" value="bambu" v-model="mode" /> Bambu Lab (from catalog)</label>
+      <label class="row"><input type="radio" value="bambu" v-model="mode" /> From catalog (Bambu Lab, Sunlu)</label>
       <label class="row"><input type="radio" value="other" v-model="mode" /> Other brand / custom</label>
     </div>
     <template v-if="mode === 'bambu'">

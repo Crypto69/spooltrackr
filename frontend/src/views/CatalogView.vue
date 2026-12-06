@@ -7,7 +7,7 @@ import Modal from '../components/Modal.vue'
 const store = useStore()
 const products = ref([])
 const settings = ref(null)
-const syncing = ref(false)
+const syncing = ref(null) // 'bambu' | 'sunlu' while that sync runs
 const open = ref(null)
 const editing = ref(null)
 const q = ref('')
@@ -21,10 +21,14 @@ load()
 const filtered = computed(() => products.value.filter((p) => !q.value || `${p.name} ${p.material} ${p.variants.map((v) => v.colour_name).join(' ')}`.toLowerCase().includes(q.value.toLowerCase())))
 const ownedBy = computed(() => { const m = {}; for (const s of store.spools) { m[s.variant_id] = (m[s.variant_id] || 0) + 1 }; return m })
 
-async function sync() {
-  syncing.value = true
-  try { const r = await api.post('/api/catalog/sync'); store.toast(`Synced ${r.products} products: ${r.variants_new} new colours, ${r.variants_updated} updated, ${r.spools_linked} spools linked`, 'success', 8000); await load(); store.refreshSpools() }
-  catch (e) { store.toast('Sync failed: ' + e.message, 'error') } finally { syncing.value = false }
+async function sync(source) {
+  syncing.value = source
+  try {
+    const r = await api.post(`/api/catalog/sync?source=${source}`)
+    const skipped = source === 'sunlu' && r.missing.length ? ` (${r.missing.join(' and ')} could not be read)` : ''
+    store.toast(`Synced ${r.products} products: ${r.variants_new} new colours, ${r.variants_updated} updated, ${r.spools_linked} spools linked${skipped}`, skipped ? 'info' : 'success', 8000); await load(); store.refreshSpools()
+  }
+  catch (e) { store.toast('Sync failed: ' + e.message, 'error') } finally { syncing.value = null }
 }
 async function saveSpec() {
   const body = {}; for (const [k] of SPEC) body[k] = editing.value[k] === '' ? null : editing.value[k]
@@ -36,13 +40,13 @@ async function setHex(v, ev) { try { await api.patch(`/api/catalog/variants/${v.
 <template>
   <div class="page">
     <div class="page-head">
-      <div><h1>Catalog</h1><p>Bambu product lines, their spec sheets, and every colour on the store. <span v-if="settings?.catalog_last_sync_at">Last store sync {{ fmtDate(settings.catalog_last_sync_at) }}.</span><span v-else>Never synced with the store yet.</span></p></div>
-      <div class="row"><button @click="editing = { name: '', material: 'PLA' }">+ Product</button><button class="primary" @click="sync" :disabled="syncing" data-test="sync">{{ syncing ? 'Syncing…' : 'Sync from Bambu store' }}</button></div>
+      <div><h1>Catalog</h1><p>Bambu Lab and Sunlu product lines, their spec sheets, and every colour on the stores. <span v-if="settings?.catalog_last_sync_at">Last store sync {{ fmtDate(settings.catalog_last_sync_at) }}.</span><span v-else>Never synced with the store yet.</span></p></div>
+      <div class="row"><button @click="editing = { name: '', material: 'PLA' }">+ Product</button><button @click="sync('sunlu')" :disabled="!!syncing" data-test="sync-sunlu">{{ syncing === 'sunlu' ? 'Syncing…' : 'Sync Sunlu' }}</button><button class="primary" @click="sync('bambu')" :disabled="!!syncing" data-test="sync">{{ syncing === 'bambu' ? 'Syncing…' : 'Sync from Bambu store' }}</button></div>
     </div>
     <input v-model="q" placeholder="Search products or colours…" style="margin-bottom:14px" />
     <div v-for="p in filtered" :key="p.id" class="panel prod">
       <div class="head" @click="open = open === p.id ? null : p.id">
-        <div><span class="micro">{{ p.material }}</span><div class="name">{{ p.name }} <span class="muted">· {{ p.variants.length }} colours</span></div></div>
+        <div><span class="micro">{{ p.brand }} · {{ p.material }}</span><div class="name">{{ p.name }} <span class="muted">· {{ p.variants.length }} colours</span></div></div>
         <div class="row">
           <span class="muted small">{{ p.nozzle_temp_min_c }}–{{ p.nozzle_temp_max_c }} °C · bed {{ p.bed_temp_min_c }}–{{ p.bed_temp_max_c }} °C<template v-if="p.strength_mpa"> · {{ p.strength_mpa }} MPa</template></span>
           <a v-if="p.store_url" :href="p.store_url" target="_blank" rel="noopener" class="btn sm" @click.stop>Store ↗</a>
@@ -66,7 +70,7 @@ async function setHex(v, ev) { try { await api.patch(`/api/catalog/variants/${v.
       <div class="grid2">
         <div class="field"><label>Name</label><input v-model="editing.name" /></div>
         <div class="field"><label>Material</label><input v-model="editing.material" /></div>
-        <div class="field" style="grid-column:1/-1"><label>Store handle (the bit after /products/ on the Bambu store)</label><input v-model="editing.store_handle" placeholder="pla-basic-filament" /></div>
+        <div class="field" style="grid-column:1/-1"><label>Store handle (the bit after /products/ on the Bambu store; leave empty for other brands)</label><input v-model="editing.store_handle" placeholder="pla-basic-filament" /></div>
         <div v-for="[k, label] in SPEC" :key="k" class="field"><label>{{ label }}</label><input type="number" step="any" v-model.number="editing[k]" /></div>
       </div>
       <div class="actions"><button class="ghost" @click="editing = null">Cancel</button><button class="primary" @click="saveSpec">Save</button></div>

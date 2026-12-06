@@ -25,6 +25,7 @@ X1C ──MQTT 8883──▶ PrinterLink ──▶ InventoryService ──▶ Po
                                                   ▼
                                FastAPI /api/*  ──SSE──▶ Vue UI
 Bambu store ──HTTPS──▶ CatalogSync (parses schema.org JSON-LD in product pages)
+SpoolmanDB + Sunlu store ──▶ CatalogSync (Sunlu: specs/hex + Shopify products.json)
 ```
 
 * **PrinterLink** — connects to the printer, sends `pushall`, parses every
@@ -116,6 +117,25 @@ settings            single row: printer_host, printer_serial, access_code,
 `https://<region>.store.bambulab.com/products/<handle>`, parse JSON-LD,
 upsert product + variants. Spools with a `variant_id` inherit image/hex.
 
+**Sunlu sync**: `POST /api/catalog/sync?source=sunlu` (`services/sunlu.py`)
+merges two sources into products named `Sunlu <line>`, brand `Sunlu`:
+
+* SpoolmanDB `filaments/sunlu.json` — product lines with density,
+  nozzle/bed temperatures and a hex per colour. Specs only fill empty
+  fields, so edits made in the Specs dialog survive a re-sync.
+* `store.sunlu.com/products.json` (Shopify, one request) — picture, price
+  (USD), stock and SKU. Listings are messy (a colour shows up in several
+  listings, once per ship-to region), but SKUs are regular:
+  `DLZ-<region>-SL-<line>-<colour>-1KG`. The `<line>` code maps to a product
+  through `STORE_LINES`; refills, multi-packs, large spools and resin do not
+  fit the pattern and are skipped. The ship-to region follows the store
+  region setting. A line code missing from the table is named in the sync log.
+
+Store colours are matched to SpoolmanDB colours by name; the rest are added
+without a hex (set it with the colour picker). Either source may fail on its
+own. The store's Cloudflare blocks a fake browser User-Agent, so this sync
+sends httpx's own.
+
 ## 5. API (all under `/api`)
 
 ```
@@ -133,7 +153,7 @@ GET  /ams                           4 slots
 POST /ams/{slot}/assign             {spool_id | create:{...}}
 GET  /prints, GET /prints/{id}, POST /prints/{id}/resolve {fraction}
 GET  /catalog/products, /catalog/variants?product_id=
-POST /catalog/sync                  pull from store
+POST /catalog/sync?source=bambu|sunlu   pull from store (default bambu)
 GET/PUT /settings
 POST /debug/mock/{action}           only in mock mode (load, unload, start, finish…)
 ```

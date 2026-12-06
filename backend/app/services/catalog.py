@@ -1,4 +1,4 @@
-"""Sync products/variants from the Bambu store into the DB."""
+"""Sync products/variants into the DB: Bambu from its store, Sunlu from SpoolmanDB + its store."""
 from __future__ import annotations
 
 import asyncio
@@ -6,14 +6,18 @@ import logging
 from datetime import datetime, timezone
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import FilamentProduct, FilamentVariant, Spool
-from . import store
+from . import store, sunlu
 from .inventory import get_settings
 
 log = logging.getLogger("catalog")
+
+
+class SyncFailed(Exception):
+    """Nothing could be fetched, so nothing was changed."""
 
 
 def material_from_name(name: str) -> str:
@@ -94,10 +98,24 @@ async def sync_catalog(db: AsyncSession, handles: list[str] | None = None) -> di
             log_lines.append(f"{handle}: {len(seen)} colours")
             await db.flush()
 
-    # Link spools that have no variant yet, by product + colour name.
+    stats["spools_linked"] = await link_spools(db)
+    s.catalog_last_sync_at = now
+    s.catalog_last_sync_log = "\n".join(log_lines)
+    await db.commit()
+    return stats
+
+
+async def link_spools(db: AsyncSession) -> int:
+    """Link spools that have no variant yet, by product + colour name."""
+    linked = 0
     spools = (await db.execute(select(Spool).where(Spool.variant_id.is_(None)))).scalars().all()
     for sp in spools:
-        prod = (await db.execute(select(FilamentProduct).where(FilamentProduct.name.ilike(sp.subtype)))).scalar_one_or_none()
+        prod = None
+        # A hand-entered Sunlu "PLA+" is the catalog's "Sunlu PLA+".
+        for name in (sp.subtype, f"{sp.brand} {sp.subtype}"):
+            prod = (await db.execute(select(FilamentProduct).where(FilamentProduct.name.ilike(name)))).scalar_one_or_none()
+            if prod:
+                break
         if not prod:
             continue
         var = (
@@ -112,9 +130,75 @@ async def sync_catalog(db: AsyncSession, handles: list[str] | None = None) -> di
                 sp.image_url = var.image_url
             if not sp.colour_hex:
                 sp.colour_hex = var.colour_hex
-            stats["spools_linked"] += 1
+            linked += 1
+    return linked
 
+
+async def sync_sunlu(db: AsyncSession) -> dict:
+    """Sunlu: specs and hex colours from SpoolmanDB, pictures/prices/stock from store.sunlu.com.
+    Either source may fail on its own; the other still lands."""
+    s = await get_settings(db)
+    now = datetime.now(timezone.utc)
+    stats = {"products": 0, "variants_new": 0, "variants_updated": 0, "missing": [], "spools_linked": 0}
+    log_lines: list[str] = []
+    fetched: dict[str, object] = {}
+    # No User-Agent override: the Sunlu store blocks a made-up browser name and accepts an honest client.
+    async with httpx.AsyncClient(follow_redirects=True, timeout=60) as client:
+        for source, fetch in (("SpoolmanDB", sunlu.fetch_spoolmandb), ("Store", sunlu.fetch_store)):
+            try:
+                fetched[source] = await fetch(client)
+            except (httpx.HTTPError, ValueError) as e:
+                stats["missing"].append(source)
+                log_lines.append(f"{source}: could not be read ({e})")
+    if not fetched:
+        raise SyncFailed("Sunlu sync failed: " + "; ".join(log_lines))
+    store_ok = "Store" in fetched
+    products, lines = sunlu.build_catalog(fetched.get("SpoolmanDB"), fetched.get("Store"), s.store_region or "au")
+    log_lines += lines
+
+    for sp in products:
+        p = (await db.execute(select(FilamentProduct).where(func.lower(FilamentProduct.name) == sp.name.lower()))).scalars().first()
+        if p is None:
+            p = FilamentProduct(name=sp.name, material=sp.material)
+            db.add(p)
+            await db.flush()
+        p.brand = sunlu.BRAND
+        p.store_url = sp.store_url or p.store_url
+        # Specs fill gaps only; whatever was typed into the Specs dialog stays.
+        if sp.density and p.density_g_cm3 is None:
+            p.density_g_cm3 = sp.density
+        if sp.nozzle and p.nozzle_temp_min_c is None and p.nozzle_temp_max_c is None:
+            p.nozzle_temp_min_c, p.nozzle_temp_max_c = sp.nozzle
+        if sp.bed and p.bed_temp_min_c is None and p.bed_temp_max_c is None:
+            p.bed_temp_min_c, p.bed_temp_max_c = sp.bed
+        p.last_synced_at = now
+        stats["products"] += 1
+
+        rows = (await db.execute(select(FilamentVariant).where(FilamentVariant.product_id == p.id))).scalars().all()
+        by_name = {v.colour_name.lower(): v for v in rows}
+        for c in sp.colours:
+            row = by_name.get(c.name.lower())
+            if row is None:
+                row = by_name[c.name.lower()] = FilamentVariant(product_id=p.id, colour_name=c.name)
+                db.add(row)
+                stats["variants_new"] += 1
+            else:
+                stats["variants_updated"] += 1
+            row.colour_hex = row.colour_hex or c.hex
+            if c.sku:
+                row.image_url = c.image_url or row.image_url
+                row.store_sku = c.sku
+                row.store_price = c.price
+                row.store_currency = sunlu.STORE_CURRENCY
+                row.store_url = c.url
+                row.in_stock = c.in_stock
+            elif store_ok:
+                row.in_stock = None  # no longer on the store
+            row.last_synced_at = now
+        await db.flush()
+
+    stats["spools_linked"] = await link_spools(db)
     s.catalog_last_sync_at = now
-    s.catalog_last_sync_log = "\n".join(log_lines)
+    s.catalog_last_sync_log = "Sunlu\n" + "\n".join(log_lines)
     await db.commit()
     return stats

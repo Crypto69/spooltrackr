@@ -1,0 +1,1767 @@
+{
+ "manufacturer": "Sunlu",
+ "filaments": [
+  {
+   "name": "{color_name}",
+   "material": "PA6-CF",
+   "density": 1.12,
+   "fill": "carbon fiber",
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    270,
+    290
+   ],
+   "bed_temp_range": [
+    50,
+    70
+   ],
+   "colors": [
+    {
+     "name": "Black",
+     "hex": "000000"
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "PC",
+   "density": 1.15,
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    260,
+    280
+   ],
+   "bed_temp_range": [
+    100,
+    110
+   ],
+   "colors": [
+    {
+     "name": "Natural",
+     "hex": "fefeff"
+    }
+   ]
+  },
+  {
+   "name": "2.0 {color_name}",
+   "material": "PP",
+   "density": 1.01,
+   "weights": [
+    {
+     "weight": 800,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp": 240,
+   "extruder_temp_range": [
+    240,
+    260
+   ],
+   "bed_temp": 55,
+   "bed_temp_range": [
+    40,
+    55
+   ],
+   "colors": [
+    {
+     "name": "Natural",
+     "hex": "ffffff"
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "PA6-GF",
+   "density": 1.269,
+   "fill": "glass fiber",
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    270,
+    290
+   ],
+   "bed_temp_range": [
+    60,
+    70
+   ],
+   "colors": [
+    {
+     "name": "Grey",
+     "hex": "6e7174"
+    },
+    {
+     "name": "Black",
+     "hex": "000000"
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "PA12-CF",
+   "density": 1.08,
+   "fill": "carbon fiber",
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    260,
+    280
+   ],
+   "bed_temp_range": [
+    60,
+    70
+   ],
+   "colors": [
+    {
+     "name": "Black",
+     "hex": "000000"
+    }
+   ]
+  },
+  {
+   "name": "Easy {color_name}",
+   "material": "PA",
+   "density": 1.1,
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    250,
+    280
+   ],
+   "bed_temp_range": [
+    30,
+    50
+   ],
+   "colors": [
+    {
+     "name": "Natural",
+     "hex": "f6f2e8"
+    },
+    {
+     "name": "Black",
+     "hex": "000000"
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "PC+ABS",
+   "density": 1.081,
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    260,
+    280
+   ],
+   "bed_temp_range": [
+    100,
+    110
+   ],
+   "colors": [
+    {
+     "name": "White",
+     "hex": "f9f8f4"
+    },
+    {
+     "name": "Black",
+     "hex": "000000"
+    }
+   ]
+  },
+  {
+   "name": "FR {color_name}",
+   "material": "ABS",
+   "density": 1.15,
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    240,
+    260
+   ],
+   "bed_temp_range": [
+    80,
+    100
+   ],
+   "colors": [
+    {
+     "name": "Natural",
+     "hex": "f6f2e8"
+    },
+    {
+     "name": "Black",
+     "hex": "000000"
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "ABS-GF",
+   "density": 1.016,
+   "fill": "glass fiber",
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    260,
+    280
+   ],
+   "bed_temp_range": [
+    90,
+    100
+   ],
+   "colors": [
+    {
+     "name": "Natural",
+     "hex": "ffffff"
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "PETG-CF",
+   "density": 1.23,
+   "fill": "carbon fiber",
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    240,
+    250
+   ],
+   "bed_temp_range": [
+    50,
+    70
+   ],
+   "colors": [
+    {
+     "name": "Black",
+     "hex": "000000"
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "PLA-CF",
+   "density": 1.23,
+   "fill": "carbon fiber",
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    215,
+    245
+   ],
+   "bed_temp_range": [
+    50,
+    60
+   ],
+   "colors": [
+    {
+     "name": "Black",
+     "hex": "000000"
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "PEEK",
+   "density": 1.1965,
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    390,
+    420
+   ],
+   "bed_temp_range": [
+    110,
+    120
+   ],
+   "colors": [
+    {
+     "name": "Natural",
+     "hex": "c8bca5"
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "TPU-90A",
+   "density": 1.23,
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    220,
+    240
+   ],
+   "bed_temp_range": [
+    30,
+    60
+   ],
+   "colors": [
+    {
+     "name": "Grey",
+     "hex": "75787b"
+    },
+    {
+     "name": "Black",
+     "hex": "000000"
+    },
+    {
+     "name": "Red",
+     "hex": "bc2726"
+    },
+    {
+     "name": "Green",
+     "hex": "1daa27"
+    },
+    {
+     "name": "Sunny Orange",
+     "hex": "ed7334"
+    },
+    {
+     "name": "Azure",
+     "hex": "008be4"
+    },
+    {
+     "name": "White",
+     "hex": "ffffff"
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "PLA+",
+   "density": 1.21,
+   "weights": [
+    {
+     "weight": 1000.0,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp": 210,
+   "bed_temp": 60,
+   "colors": [
+    {
+     "name": "Transparent Green",
+     "translucent": true,
+     "hex": "16BA36"
+    },
+    {
+     "name": "Black",
+     "hex": "000000"
+    },
+    {
+     "name": "White",
+     "hex": "FFFFFF"
+    },
+    {
+     "name": "Sky Blue",
+     "hex": "69E2FF"
+    },
+    {
+     "name": "Sakura Pink",
+     "hex": "F6C7B3"
+    },
+    {
+     "name": "Red",
+     "hex": "BC2726"
+    },
+    {
+     "name": "Blue (Klein Blue)",
+     "hex": "1729AB"
+    },
+    {
+     "name": "Orange",
+     "hex": "F25602"
+    },
+    {
+     "name": "Green",
+     "hex": "1DAA27"
+    },
+    {
+     "name": "Yellow",
+     "hex": "FFF13F"
+    },
+    {
+     "name": "Purple",
+     "hex": "685BC7"
+    },
+    {
+     "name": "Grey",
+     "hex": "75787B"
+    },
+    {
+     "name": "Mint Green",
+     "hex": "0CCEB4"
+    },
+    {
+     "name": "Blue Grey",
+     "hex": "3E53D5"
+    },
+    {
+     "name": "Beige",
+     "hex": "F0E0D6"
+    },
+    {
+     "name": "Cherry Red",
+     "hex": "E63034"
+    },
+    {
+     "name": "Chocolate",
+     "hex": "563835"
+    },
+    {
+     "name": "Cyan",
+     "hex": "00A3E0"
+    },
+    {
+     "name": "Coffee",
+     "hex": "715E3E"
+    },
+    {
+     "name": "Fuchsia",
+     "hex": "B63ED4"
+    },
+    {
+     "name": "Gold",
+     "hex": "EFA537"
+    },
+    {
+     "name": "Grass Green",
+     "hex": "328169"
+    },
+    {
+     "name": "Lemon Yellow",
+     "hex": "E6E55F"
+    },
+    {
+     "name": "Light Gold",
+     "hex": "FADD47"
+    },
+    {
+     "name": "Pink",
+     "hex": "FFABD3"
+    },
+    {
+     "name": "Silver",
+     "hex": "9299A9"
+    },
+    {
+     "name": "Sunny Orange",
+     "hex": "FC743A"
+    },
+    {
+     "name": "Midnight",
+     "hex": "28334A"
+    },
+    {
+     "name": "Coffee Brown",
+     "hex": "362111"
+    },
+    {
+     "name": "Roasted Chestnut",
+     "hex": "1D0E07"
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "ABS",
+   "density": 1.02,
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp": 250,
+   "bed_temp": 105,
+   "colors": [
+    {
+     "name": "Black",
+     "hex": "000000"
+    },
+    {
+     "name": "White",
+     "hex": "FFFFFF"
+    },
+    {
+     "name": "Red",
+     "hex": "BC2726"
+    },
+    {
+     "name": "Blue (Klein Blue)",
+     "hex": "1729AB"
+    },
+    {
+     "name": "Grey",
+     "hex": "75787B"
+    },
+    {
+     "name": "Green",
+     "hex": "1DAA27"
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "ASA",
+   "density": 1.04,
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    250,
+    280
+   ],
+   "bed_temp_range": [
+    80,
+    100
+   ],
+   "colors": [
+    {
+     "name": "Black",
+     "hex": "000000"
+    },
+    {
+     "name": "Natural",
+     "hex": "F4F2EB"
+    },
+    {
+     "name": "White",
+     "hex": "FFFFFF"
+    },
+    {
+     "name": "Grey",
+     "hex": "75787B"
+    },
+    {
+     "name": "Red",
+     "hex": "BC2726"
+    },
+    {
+     "name": "Blue (Klein Blue)",
+     "hex": "1729AB"
+    },
+    {
+     "name": "Yellow",
+     "hex": "FFF13F"
+    },
+    {
+     "name": "Green",
+     "hex": "1DAA27"
+    }
+   ]
+  },
+  {
+   "name": "Silk {color_name}",
+   "material": "TPU",
+   "density": 1.21,
+   "weights": [
+    {
+     "weight": 1000.0,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp": 220,
+   "bed_temp_range": [
+    50,
+    60
+   ],
+   "finish": "glossy",
+   "colors": [
+    {
+     "name": "Cream White",
+     "hex": "F9F4E2"
+    },
+    {
+     "name": "Black",
+     "hex": "1D1C1B"
+    },
+    {
+     "name": "Light Blue",
+     "hex": "96E0E5"
+    },
+    {
+     "name": "Dark Blue",
+     "hex": "304C87"
+    },
+    {
+     "name": "Burgundy",
+     "hex": "66435A"
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "TPU-95A",
+   "density": 1.23,
+   "weights": [
+    {
+     "weight": 1000.0,
+     "spool_weight": 130,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp": 220,
+   "bed_temp": 55,
+   "colors": [
+    {
+     "name": "Grey",
+     "hex": "75787b"
+    },
+    {
+     "name": "Black",
+     "hex": "000000"
+    },
+    {
+     "name": "White",
+     "hex": "FFFFFF"
+    },
+    {
+     "name": "Red",
+     "hex": "bc2726"
+    },
+    {
+     "name": "Sunny Orange",
+     "hex": "ed7334"
+    },
+    {
+     "name": "Azure",
+     "hex": "008be4"
+    },
+    {
+     "name": "Green",
+     "hex": "1daa27"
+    },
+    {
+     "name": "Yellow",
+     "hex": "fce300"
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "PLA",
+   "density": 1.23,
+   "weights": [
+    {
+     "weight": 1000.0,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp": 210,
+   "bed_temp": 60,
+   "glow": true,
+   "colors": [
+    {
+     "name": "White (Glow Green)",
+     "hex": "DCEABE"
+    },
+    {
+     "name": "White (Glow Blue)",
+     "hex": "F1F4ED"
+    },
+    {
+     "name": "Yellow (Glow Yellow)",
+     "hex": "FFFF00"
+    },
+    {
+     "name": "Red (Glow Orange)",
+     "hex": "FF0000"
+    }
+   ]
+  },
+  {
+   "name": "High Speed {color_name}",
+   "material": "PLA",
+   "density": 1.28,
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    210,
+    230
+   ],
+   "bed_temp_range": [
+    50,
+    60
+   ],
+   "colors": [
+    {
+     "name": "Red",
+     "hex": "bc2726"
+    },
+    {
+     "name": "White",
+     "hex": "ffffff"
+    },
+    {
+     "name": "Black",
+     "hex": "000000"
+    },
+    {
+     "name": "Yellow",
+     "hex": "fff13f"
+    },
+    {
+     "name": "Green",
+     "hex": "1daa27"
+    },
+    {
+     "name": "Grey",
+     "hex": "75787b"
+    },
+    {
+     "name": "Pink",
+     "hex": "ff89c0"
+    },
+    {
+     "name": "Sunny Orange",
+     "hex": "ed7334"
+    }
+   ]
+  },
+  {
+   "name": "High Speed Matte {color_name}",
+   "material": "PLA",
+   "density": 1.36,
+   "finish": "matte",
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    200,
+    260
+   ],
+   "bed_temp_range": [
+    50,
+    60
+   ],
+   "colors": [
+    {
+     "name": "Cherry Red",
+     "hex": "fd404b"
+    },
+    {
+     "name": "White",
+     "hex": "fffff9"
+    },
+    {
+     "name": "Grey",
+     "hex": "63666a"
+    },
+    {
+     "name": "Black",
+     "hex": "1f2123"
+    },
+    {
+     "name": "Sunny Orange",
+     "hex": "ff8c54"
+    },
+    {
+     "name": "Lemon Yellow",
+     "hex": "f2f0a1"
+    },
+    {
+     "name": "Olive Green",
+     "hex": "5a6d3d"
+    },
+    {
+     "name": "Mint Green",
+     "hex": "00c7b1"
+    }
+   ]
+  },
+  {
+   "name": "Matte {color_name}",
+   "material": "PLA",
+   "density": 1.31,
+   "finish": "matte",
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    205,
+    245
+   ],
+   "bed_temp_range": [
+    50,
+    60
+   ],
+   "colors": [
+    {
+     "name": "Grey",
+     "hex": "75787b"
+    },
+    {
+     "name": "White",
+     "hex": "ffffff"
+    },
+    {
+     "name": "Black",
+     "hex": "000000"
+    },
+    {
+     "name": "Red",
+     "hex": "bc2726"
+    },
+    {
+     "name": "Yellow",
+     "hex": "fff13f"
+    },
+    {
+     "name": "Green",
+     "hex": "1daa27"
+    },
+    {
+     "name": "Pink",
+     "hex": "e684b4"
+    },
+    {
+     "name": "Bone White",
+     "hex": "eee7d4"
+    },
+    {
+     "name": "Oak",
+     "hex": "c2b29a"
+    },
+    {
+     "name": "Clay",
+     "hex": "978f81"
+    },
+    {
+     "name": "Sunny Orange",
+     "hex": "ed7334"
+    },
+    {
+     "name": "Sprout Green",
+     "hex": "ddf650"
+    },
+    {
+     "name": "Olive Green",
+     "hex": "5a6d3d"
+    },
+    {
+     "name": "Ocean Blue",
+     "hex": "a6d4e8"
+    },
+    {
+     "name": "Klein Blue",
+     "hex": "1729ab"
+    },
+    {
+     "name": "Lavender Purple",
+     "hex": "685bc7"
+    }
+   ]
+  },
+  {
+   "name": "Silk {color_name}",
+   "material": "PLA+",
+   "density": 1.23,
+   "finish": "glossy",
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp": 230,
+   "extruder_temp_range": [
+    210,
+    230
+   ],
+   "bed_temp": 55,
+   "bed_temp_range": [
+    50,
+    60
+   ],
+   "colors": [
+    {
+     "name": "Light Gold",
+     "hex": "f1be48"
+    },
+    {
+     "name": "White",
+     "hex": "fffff9"
+    },
+    {
+     "name": "Grey",
+     "hex": "7f95a5"
+    },
+    {
+     "name": "Black",
+     "hex": "1d1c1b"
+    },
+    {
+     "name": "Red",
+     "hex": "e13e52"
+    },
+    {
+     "name": "Orange",
+     "hex": "ff7f32"
+    },
+    {
+     "name": "Yellow",
+     "hex": "f7de02"
+    },
+    {
+     "name": "Green",
+     "hex": "04c7b1"
+    }
+   ]
+  },
+  {
+   "name": "Silk 2.0 {color_name}",
+   "material": "PLA+",
+   "density": 1.25,
+   "finish": "glossy",
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp": 230,
+   "extruder_temp_range": [
+    205,
+    235
+   ],
+   "bed_temp": 55,
+   "bed_temp_range": [
+    50,
+    60
+   ],
+   "colors": [
+    {
+     "name": "Violet",
+     "hex": "753bbd"
+    },
+    {
+     "name": "Black",
+     "hex": "000000"
+    },
+    {
+     "name": "Copper Red",
+     "hex": "a55f49"
+    },
+    {
+     "name": "Silver",
+     "hex": "919cac"
+    },
+    {
+     "name": "Titanium Steel",
+     "hex": "8c8b89"
+    },
+    {
+     "name": "Light Gilded Gold",
+     "hex": "ac906a"
+    },
+    {
+     "name": "Gold",
+     "hex": "f1be48"
+    },
+    {
+     "name": "Metallic Green",
+     "hex": "679a6f"
+    }
+   ]
+  },
+  {
+   "name": "Lite {color_name}",
+   "material": "PLA",
+   "density": 1.23,
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    200,
+    240
+   ],
+   "bed_temp_range": [
+    50,
+    60
+   ],
+   "colors": [
+    {
+     "name": "Grey",
+     "hex": "63666a"
+    },
+    {
+     "name": "Black",
+     "hex": "1f2123"
+    },
+    {
+     "name": "Cherry Red",
+     "hex": "fd404b"
+    },
+    {
+     "name": "Sunny Orange",
+     "hex": "ff8c54"
+    },
+    {
+     "name": "Lemon Yellow",
+     "hex": "f2f0a1"
+    },
+    {
+     "name": "Olive Green",
+     "hex": "5a6d3d"
+    },
+    {
+     "name": "Mint Green",
+     "hex": "00c7b1"
+    },
+    {
+     "name": "Sky Blue",
+     "hex": "aeeaff"
+    }
+   ]
+  },
+  {
+   "name": "Transparent {color_name}",
+   "material": "PLA",
+   "density": 1.23,
+   "translucent": true,
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    200,
+    240
+   ],
+   "bed_temp_range": [
+    50,
+    60
+   ],
+   "colors": [
+    {
+     "name": "Mist Black",
+     "hex": "000000"
+    },
+    {
+     "name": "Strawberry Jam",
+     "hex": "f87272"
+    },
+    {
+     "name": "Orange Juice",
+     "hex": "ffc867"
+    },
+    {
+     "name": "Mint Ice",
+     "hex": "7ecdb6"
+    },
+    {
+     "name": "Ocean Haze",
+     "hex": "75aabe"
+    },
+    {
+     "name": "Grape Jelly",
+     "hex": "c5b5e4"
+    }
+   ]
+  },
+  {
+   "name": "Anti-string {color_name}",
+   "material": "PLA",
+   "density": 1.23,
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    205,
+    245
+   ],
+   "bed_temp_range": [
+    50,
+    60
+   ],
+   "colors": [
+    {
+     "name": "Olive Green",
+     "hex": "5a6d3d"
+    },
+    {
+     "name": "Light Blue",
+     "hex": "aeeaff"
+    },
+    {
+     "name": "Black",
+     "hex": "1f2123"
+    },
+    {
+     "name": "Grey",
+     "hex": "63666a"
+    },
+    {
+     "name": "Cream White",
+     "hex": "eee7d4"
+    }
+   ]
+  },
+  {
+   "name": "Lightweight {color_name}",
+   "material": "PLA",
+   "density": 0.84,
+   "weights": [
+    {
+     "weight": 800,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    180,
+    200
+   ],
+   "bed_temp_range": [
+    50,
+    60
+   ],
+   "colors": [
+    {
+     "name": "White",
+     "hex": "ffffff"
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "PLA",
+   "density": 1.23,
+   "weights": [
+    {
+     "weight": 1000.0,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp": 210,
+   "bed_temp": 60,
+   "glow": false,
+   "colors": [
+    {
+     "name": "Black",
+     "hex": "2B2B2D"
+    },
+    {
+     "name": "White",
+     "hex": "C7CDD7"
+    },
+    {
+     "name": "Grey",
+     "hex": "636767"
+    },
+    {
+     "name": "Red",
+     "hex": "AC3638"
+    },
+    {
+     "name": "Sunny Orange",
+     "hex": "D8631E"
+    },
+    {
+     "name": "Clear",
+     "hex": "ffffffaa",
+     "translucent": true
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "PETG",
+   "density": 1.27,
+   "weights": [
+    {
+     "weight": 1000.0,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp": 255,
+   "bed_temp": 70,
+   "bed_temp_range": [
+    60,
+    70
+   ],
+   "colors": [
+    {
+     "name": "Black",
+     "hex": "000000"
+    },
+    {
+     "name": "White",
+     "hex": "FFFFFF"
+    },
+    {
+     "name": "Red",
+     "hex": "BC2726"
+    },
+    {
+     "name": "Blue (Klein Blue)",
+     "hex": "1729AB"
+    },
+    {
+     "name": "Orange",
+     "hex": "F25602"
+    },
+    {
+     "name": "Green",
+     "hex": "1DAA27"
+    },
+    {
+     "name": "Yellow",
+     "hex": "FFF13F"
+    },
+    {
+     "name": "Purple",
+     "hex": "685BC7"
+    }
+   ]
+  },
+  {
+   "name": "High Speed Matte - {color_name}",
+   "material": "PETG",
+   "density": 1.28,
+   "finish": "matte",
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    205,
+    270
+   ],
+   "bed_temp_range": [
+    70,
+    80
+   ],
+   "colors": [
+    {
+     "name": "Yellow",
+     "hex": "fbfb49"
+    },
+    {
+     "name": "Pink",
+     "hex": "fca2d3"
+    },
+    {
+     "name": "Mint",
+     "hex": "40aa98"
+    },
+    {
+     "name": "Sky Blue",
+     "hex": "5dc0f0"
+    },
+    {
+     "name": "Grey",
+     "hex": "838589"
+    },
+    {
+     "name": "Blue",
+     "hex": "3a39bb"
+    },
+    {
+     "name": "Green",
+     "hex": "2ec835"
+    },
+    {
+     "name": "White",
+     "hex": "eeeeee"
+    }
+   ]
+  },
+  {
+   "name": "2.0 {color_name}",
+   "material": "PETG",
+   "density": 1.22,
+   "finish": "matte",
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp": 250,
+   "extruder_temp_range": [
+    230,
+    270
+   ],
+   "bed_temp": 70,
+   "bed_temp_range": [
+    70,
+    80
+   ],
+   "colors": [
+    {
+     "name": "White",
+     "hex": "eff0f1"
+    },
+    {
+     "name": "Black",
+     "hex": "000000"
+    },
+    {
+     "name": "Grey",
+     "hex": "75787b"
+    },
+    {
+     "name": "Red",
+     "hex": "cd001a"
+    },
+    {
+     "name": "Blue (Klein Blue)",
+     "hex": "1729ab"
+    },
+    {
+     "name": "Green",
+     "hex": "1daa27"
+    },
+    {
+     "name": "Bone White",
+     "hex": "eee7d4"
+    },
+    {
+     "name": "Coffee Brown",
+     "hex": "362111"
+    }
+   ]
+  },
+  {
+   "name": "High Speed {color_name} Marble",
+   "material": "PLA",
+   "density": 1.26,
+   "pattern": "marble",
+   "weights": [
+    {
+     "weight": 1000.0,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp": 210,
+   "bed_temp": 60,
+   "colors": [
+    {
+     "name": "Chestnut Brown",
+     "hex": "E1E0DE"
+    },
+    {
+     "name": "Brick Red",
+     "hex": "8F4938"
+    },
+    {
+     "name": "Oreo",
+     "hex": "DDDFE3"
+    },
+    {
+     "name": "Shadow Storm",
+     "hex": "D8D7D8"
+    },
+    {
+     "name": "Ashen",
+     "hex": "838383"
+    },
+    {
+     "name": "Forest Green",
+     "hex": "C3D3D0"
+    }
+   ]
+  },
+  {
+   "name": "{color_name}",
+   "material": "WOOD",
+   "density": 1.17,
+   "weights": [
+    {
+     "weight": 1000.0,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp": 210,
+   "bed_temp": 60,
+   "colors": [
+    {
+     "name": "Wood",
+     "hex": "997d73"
+    },
+    {
+     "name": "Cherry",
+     "hex": "ac7575"
+    },
+    {
+     "name": "Maple",
+     "hex": "e5bd8e"
+    },
+    {
+     "name": "Walnut",
+     "hex": "58473f"
+    }
+   ]
+  },
+  {
+   "name": "2.0 {color_name}",
+   "material": "PLA+",
+   "density": 1.21,
+   "weights": [
+    {
+     "weight": 1000,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp": 220,
+   "extruder_temp_range": [
+    205,
+    245
+   ],
+   "bed_temp": 55,
+   "bed_temp_range": [
+    50,
+    60
+   ],
+   "colors": [
+    {
+     "name": "Black",
+     "hex": "000000"
+    },
+    {
+     "name": "White",
+     "hex": "ffffff"
+    },
+    {
+     "name": "Grey",
+     "hex": "75787b"
+    },
+    {
+     "name": "Red",
+     "hex": "bc2726"
+    },
+    {
+     "name": "Blue (Klein Blue)",
+     "hex": "1729ab"
+    },
+    {
+     "name": "Yellow",
+     "hex": "fff13f"
+    },
+    {
+     "name": "Vivid Yellow",
+     "hex": "eac642"
+    },
+    {
+     "name": "Green",
+     "hex": "1daa27"
+    },
+    {
+     "name": "Cyan",
+     "hex": "00a3e0"
+    },
+    {
+     "name": "Beige",
+     "hex": "f0e0d6"
+    },
+    {
+     "name": "Ceramic White",
+     "hex": "f4f9ff"
+    },
+    {
+     "name": "Bone White",
+     "hex": "eee7d4"
+    },
+    {
+     "name": "Oak",
+     "hex": "c2b29a"
+    },
+    {
+     "name": "Coffee Brown",
+     "hex": "362111"
+    },
+    {
+     "name": "Magenta",
+     "hex": "c52e79"
+    },
+    {
+     "name": "Roasted Chestnut",
+     "hex": "1d0e07"
+    },
+    {
+     "name": "Olive Green",
+     "hex": "5a6d3d"
+    },
+    {
+     "name": "Sunny Orange",
+     "hex": "ed7334"
+    },
+    {
+     "name": "Midnight",
+     "hex": "28334a"
+    },
+    {
+     "name": "Lavender Purple",
+     "hex": "685bc7"
+    }
+   ]
+  },
+  {
+   "name": "Meta {color_name}",
+   "material": "PLA",
+   "density": 1.21,
+   "weights": [
+    {
+     "weight": 1000.0,
+     "spool_weight": 189,
+     "spool_type": "plastic"
+    }
+   ],
+   "diameters": [
+    1.75
+   ],
+   "extruder_temp_range": [
+    185,
+    225
+   ],
+   "bed_temp_range": [
+    50,
+    60
+   ],
+   "finish": "glossy",
+   "colors": [
+    {
+     "name": "Black",
+     "hex": "000000"
+    },
+    {
+     "name": "White",
+     "hex": "FFFFFF"
+    },
+    {
+     "name": "Grey",
+     "hex": "75787B"
+    },
+    {
+     "name": "Cherry Red",
+     "hex": "ED374D"
+    },
+    {
+     "name": "Sky Blue",
+     "hex": "0AB4E5"
+    },
+    {
+     "name": "Lemon Yellow",
+     "hex": "FBF9AF"
+    },
+    {
+     "name": "Mint Green",
+     "hex": "03CCB5"
+    },
+    {
+     "name": "Sakura Pink",
+     "hex": "FDD4DE"
+    }
+   ]
+  }
+ ]
+}

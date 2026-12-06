@@ -51,7 +51,10 @@ was actually used.
 ### Catalog
 Bambu product lines with their spec sheets (temps, strength, drying, density)
 and every colour, picture and price, synced from the Bambu store for your
-region. Add your own products and edit any spec.
+region. **Sync Sunlu** adds Sunlu's lines too: temperatures, density and hex
+colours from [SpoolmanDB](https://github.com/Donkie/SpoolmanDB), pictures,
+prices (USD) and stock from store.sunlu.com. Add your own products and edit
+any spec.
 
 ![Catalog](docs/screenshots/catalog.png)
 

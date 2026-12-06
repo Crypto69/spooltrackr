@@ -60,9 +60,9 @@ async function reconnect() { try { const st = await api.post('/api/settings/reco
       </div>
 
       <div class="panel">
-        <h2>Bambu store sync</h2>
+        <h2>Store sync</h2>
         <div class="grid2">
-          <div class="field"><label>Store region</label><select v-model="s.store_region"><option value="au">Australia (au)</option><option value="us">United States (us)</option><option value="eu">Europe (eu)</option><option value="uk">United Kingdom (uk)</option><option value="ca">Canada (ca)</option><option value="asia">Asia (asia)</option></select></div>
+          <div class="field"><label>Store region (Bambu store site; Sunlu ship-to region)</label><select v-model="s.store_region"><option value="au">Australia (au)</option><option value="us">United States (us)</option><option value="eu">Europe (eu)</option><option value="uk">United Kingdom (uk)</option><option value="ca">Canada (ca)</option><option value="asia">Asia (asia)</option></select></div>
           <div class="field"><label>Last sync</label><div style="padding:7px 0">{{ s.catalog_last_sync_at ? fmtDate(s.catalog_last_sync_at) : 'never' }}</div></div>
         </div>
         <div class="field"><label>Product pages to read (one handle per line — the part after /products/ in the store URL). Pages found on the filament collection page are added automatically.</label>
