@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { api } from '../api'
+import ColourSelect from './ColourSelect.vue'
 
 const props = defineProps({ initial: Object, submitLabel: { type: String, default: 'Save' }, hideWeights: Boolean })
 const emit = defineEmits(['submit', 'cancel'])
@@ -49,7 +50,7 @@ function submit() {
         <div class="field"><label>Product</label>
           <select v-model="selProduct" required><option :value="null" disabled>Select…</option><option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }}</option></select></div>
         <div class="field"><label>Colour</label>
-          <select v-model="selVariant"><option :value="null">Custom…</option><option v-for="v in variants" :key="v.id" :value="v.id">{{ v.colour_name }}{{ v.colour_code ? ` (${v.colour_code})` : '' }}</option></select></div>
+          <ColourSelect v-model="selVariant" :variants="variants" /></div>
       </div>
     </template>
     <div class="grid2" v-if="mode === 'other' || !selVariant">
