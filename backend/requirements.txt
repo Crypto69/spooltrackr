@@ -8,3 +8,4 @@ paho-mqtt==2.1.0
 httpx==0.28.1
 sse-starlette==2.2.1
 python-multipart==0.0.19
+pillow==13.0.0

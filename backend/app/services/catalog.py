@@ -33,7 +33,8 @@ async def sync_catalog(db: AsyncSession, handles: list[str] | None = None) -> di
     region = s.store_region or "au"
     handles = handles or s.store_handles or store.DEFAULT_HANDLES
     log_lines: list[str] = []
-    stats = {"products": 0, "variants_new": 0, "variants_updated": 0, "missing": [], "spools_linked": 0, "colours_filled": 0}
+    stats = {"products": 0, "variants_new": 0, "variants_updated": 0, "missing": [], "spools_linked": 0,
+             "colours_filled": 0, "colours_from_photos": 0}
     now = datetime.now(timezone.utc)
 
     async with httpx.AsyncClient(follow_redirects=True, timeout=30, headers={"User-Agent": store.UA}) as client:
@@ -103,9 +104,11 @@ async def sync_catalog(db: AsyncSession, handles: list[str] | None = None) -> di
             log_lines.append(f"{handle}: {len(seen)} colours")
             await db.flush()
 
-    if spoolmandb:
-        stats["colours_filled"] = await fill_bambu_hex(db, spoolmandb)
-        log_lines.append(f"SpoolmanDB colours: {stats['colours_filled']} filled")
+        if spoolmandb:
+            stats["colours_filled"] = await fill_bambu_hex(db, spoolmandb)
+            log_lines.append(f"SpoolmanDB colours: {stats['colours_filled']} filled")
+        stats["colours_from_photos"] = await fill_bambu_hex_from_photos(db, client, log_lines)
+
     stats["spools_linked"] = await link_spools(db)
     s.catalog_last_sync_at = now
     s.catalog_last_sync_log = "\n".join(log_lines)
@@ -113,16 +116,27 @@ async def sync_catalog(db: AsyncSession, handles: list[str] | None = None) -> di
     return stats
 
 
-async def fill_bambu_hex(db: AsyncSession, spoolmandb: dict) -> int:
-    """Give Bambu variants with no colour the one SpoolmanDB lists. A colour already set (by
-    hand on the Catalog page, or from an AMS report) is kept."""
-    rows = (
+async def _bambu_without_colour(db: AsyncSession) -> list:
+    return (
         await db.execute(
             select(FilamentVariant, FilamentProduct.name)
             .join(FilamentProduct, FilamentVariant.product_id == FilamentProduct.id)
             .where(FilamentProduct.brand == "Bambu Lab", or_(FilamentVariant.colour_hex.is_(None), FilamentVariant.colour_hex == ""))
         )
     ).all()
+
+
+async def _set_colour(db: AsyncSession, var: FilamentVariant, hx: str) -> None:
+    var.colour_hex = hx
+    # A spool added from this colour while it had none gets it too.
+    for sp in (await db.execute(select(Spool).where(Spool.variant_id == var.id, or_(Spool.colour_hex.is_(None), Spool.colour_hex == "")))).scalars():
+        sp.colour_hex = hx
+
+
+async def fill_bambu_hex(db: AsyncSession, spoolmandb: dict) -> int:
+    """Give Bambu variants with no colour the one SpoolmanDB lists. A colour already set (by
+    hand on the Catalog page, or from an AMS report) is kept."""
+    rows = await _bambu_without_colour(db)
     tables: dict[str, dict[str, str]] = {}
     filled = 0
     for var, product_name in rows:
@@ -130,12 +144,31 @@ async def fill_bambu_hex(db: AsyncSession, spoolmandb: dict) -> int:
             tables[product_name] = bambu_colours.colours_for(product_name, spoolmandb)
         hx = bambu_colours.lookup(tables[product_name], product_name, var.colour_name)
         if hx:
-            var.colour_hex = hx
+            await _set_colour(db, var, hx)
             filled += 1
-            # A spool added from this colour while it had none gets it too.
-            for sp in (await db.execute(select(Spool).where(Spool.variant_id == var.id, or_(Spool.colour_hex.is_(None), Spool.colour_hex == "")))).scalars():
-                sp.colour_hex = hx
     await db.flush()
+    return filled
+
+
+async def fill_bambu_hex_from_photos(db: AsyncSession, client: httpx.AsyncClient, log_lines: list[str]) -> int:
+    """Last resort for Bambu variants still without a colour: read it off the store picture.
+    Only colours still empty are fetched, so after the first sync this costs nothing."""
+    filled = 0
+    for var, product_name in await _bambu_without_colour(db):
+        if not (var.image_url or "").startswith("http"):
+            continue
+        try:
+            hx = await bambu_colours.fetch_photo_hex(client, var.image_url)
+        except Exception as e:
+            log_lines.append(f"photo colour {product_name} {var.colour_name}: error {e}")
+            continue
+        if hx:
+            await _set_colour(db, var, hx)
+            filled += 1
+        await asyncio.sleep(0.3)  # be polite to the image host too
+    await db.flush()
+    if filled:
+        log_lines.append(f"Photo colours: {filled} filled")
     return filled
 
 

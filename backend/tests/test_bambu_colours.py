@@ -60,3 +60,56 @@ async def test_fill_keeps_colours_already_set(client):
     assert by["Blue"]["colour_hex"] == "0A2989"
     assert by["Jade White"]["colour_hex"] == "FFFFFF" and by["Black"]["colour_hex"] == "000000"  # seeded, kept
     assert (await client.get(f"/api/spools/{spool.id}")).json()["colour_hex"] == "0A2989"
+
+
+def _picture(fill, size=(400, 400), mode="RGB", background=(240, 240, 240)):
+    import io
+
+    from PIL import Image, ImageDraw
+
+    im = Image.new(mode, size, background + ((0,) if mode == "RGBA" else ()))
+    ImageDraw.Draw(im).ellipse([size[0] * 0.2, size[1] * 0.15, size[0] * 0.8, size[1] * 0.85], fill=fill)
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_photo_hex_reads_the_filament_not_the_background():
+    assert bc.photo_hex(_picture((10, 41, 137))) == "0A2989"
+    assert bc.photo_hex(_picture((200, 204, 203))) == "C8CCCB"  # light grey on the grey background
+    assert bc.photo_hex(_picture((46, 60, 99, 255), mode="RGBA")) == "2E3C63"  # transparent PNG
+    assert bc.photo_hex(_picture((240, 240, 240))) is None  # nothing there
+    assert bc.photo_hex(b"not a picture") is None
+
+
+async def test_sync_falls_back_to_the_store_photo(client, monkeypatch):
+    import httpx
+
+    from app.db import SessionLocal
+    from app.models import FilamentProduct, FilamentVariant
+    from app.services.catalog import fill_bambu_hex, fill_bambu_hex_from_photos
+
+    pictures = {"https://img.test/misty.png": _picture((86, 111, 126)), "https://img.test/blue.png": _picture((1, 2, 3))}
+    transport = httpx.MockTransport(lambda req: httpx.Response(200, content=pictures[str(req.url)]) if str(req.url) in pictures else httpx.Response(404))
+    monkeypatch.setattr("app.services.catalog.asyncio.sleep", lambda s: _nothing())
+
+    async with SessionLocal() as db, httpx.AsyncClient(transport=transport) as http:
+        basic = (await db.execute(select(FilamentProduct).where(FilamentProduct.name == "PLA Basic"))).scalar_one()
+        db.add_all([
+            FilamentVariant(product_id=basic.id, colour_name="Misty Blue", image_url="https://img.test/misty.png"),
+            FilamentVariant(product_id=basic.id, colour_name="Blue", image_url="https://img.test/blue.png"),
+            FilamentVariant(product_id=basic.id, colour_name="Gone", image_url="https://img.test/gone.png"),
+        ])
+        await db.commit()
+        assert await fill_bambu_hex(db, SPOOLMANDB) == 1  # Blue: SpoolmanDB wins over the photo
+        log: list[str] = []
+        assert await fill_bambu_hex_from_photos(db, http, log) == 1  # Misty Blue; Gone is a 404
+        await db.commit()
+    assert any("Gone: error" in line for line in log)
+
+    by = {v["colour_name"]: v for p in (await client.get("/api/catalog/products")).json() if p["name"] == "PLA Basic" for v in p["variants"]}
+    assert (by["Blue"]["colour_hex"], by["Misty Blue"]["colour_hex"], by["Gone"]["colour_hex"]) == ("0A2989", "566F7E", None)
+
+
+async def _nothing():
+    return None
