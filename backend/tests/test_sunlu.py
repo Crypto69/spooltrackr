@@ -8,7 +8,7 @@ from pathlib import Path
 
 import httpx
 
-from app.services import sunlu
+from app.services import photo_colour, sunlu
 
 HERE = Path(__file__).parent
 SPOOLMANDB = json.loads((HERE / "fixtures_sunlu_spoolmandb.json").read_text(encoding="utf-8"))
@@ -150,6 +150,7 @@ def _fake_sources(monkeypatch, spoolmandb=SPOOLMANDB, store=STORE):
 
     monkeypatch.setattr(sunlu, "fetch_spoolmandb", lambda client: get(spoolmandb))
     monkeypatch.setattr(sunlu, "fetch_store", lambda client: get(store))
+    monkeypatch.setattr(photo_colour, "fetch_photo_hex", lambda client, url: get("123456"))  # no real downloads
 
 
 async def test_sync_sunlu_through_api(client, monkeypatch):
@@ -161,6 +162,9 @@ async def test_sync_sunlu_through_api(client, monkeypatch):
     stats = (await client.post("/api/catalog/sync?source=sunlu")).json()
     assert stats["products"] >= 36 and stats["variants_new"] > 200 and stats["variants_updated"] == 0
     assert stats["missing"] == [] and stats["spools_linked"] == 1
+    from_photo = [v for p in (await client.get("/api/catalog/products")).json() for v in p["variants"] if v["colour_hex"] == "123456"]
+    assert stats["colours_from_photos"] == len(from_photo) > 0  # colours SpoolmanDB has no value for
+    assert all(v["image_url"] for v in from_photo)
 
     products = (await client.get("/api/catalog/products")).json()
     by = {p["name"]: p for p in products}
@@ -182,6 +186,7 @@ async def test_sync_sunlu_through_api(client, monkeypatch):
     await client.patch(f"/api/catalog/variants/{black['id']}", json={"colour_hex": "111111"})
     again = (await client.post("/api/catalog/sync?source=sunlu")).json()
     assert again["variants_new"] == 0 and again["variants_updated"] == stats["variants_new"]
+    assert again["colours_from_photos"] == 0  # filled last time; nothing fetched again
     p2 = next(x for x in (await client.get("/api/catalog/products")).json() if x["id"] == p["id"])
     assert p2["nozzle_temp_min_c"] == 215
     assert next(v for v in p2["variants"] if v["id"] == black["id"])["colour_hex"] == "111111"

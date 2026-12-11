@@ -10,7 +10,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import FilamentProduct, FilamentVariant, Spool
-from . import bambu_colours, store, sunlu
+from . import bambu_colours, photo_colour, store, sunlu
 from .inventory import get_settings
 
 log = logging.getLogger("catalog")
@@ -107,7 +107,7 @@ async def sync_catalog(db: AsyncSession, handles: list[str] | None = None) -> di
         if spoolmandb:
             stats["colours_filled"] = await fill_bambu_hex(db, spoolmandb)
             log_lines.append(f"SpoolmanDB colours: {stats['colours_filled']} filled")
-        stats["colours_from_photos"] = await fill_bambu_hex_from_photos(db, client, log_lines)
+        stats["colours_from_photos"] = await fill_hex_from_photos(db, client, log_lines, "Bambu Lab")
 
     stats["spools_linked"] = await link_spools(db)
     s.catalog_last_sync_at = now
@@ -116,12 +116,12 @@ async def sync_catalog(db: AsyncSession, handles: list[str] | None = None) -> di
     return stats
 
 
-async def _bambu_without_colour(db: AsyncSession) -> list:
+async def _without_colour(db: AsyncSession, brand: str) -> list:
     return (
         await db.execute(
             select(FilamentVariant, FilamentProduct.name)
             .join(FilamentProduct, FilamentVariant.product_id == FilamentProduct.id)
-            .where(FilamentProduct.brand == "Bambu Lab", or_(FilamentVariant.colour_hex.is_(None), FilamentVariant.colour_hex == ""))
+            .where(FilamentProduct.brand == brand, or_(FilamentVariant.colour_hex.is_(None), FilamentVariant.colour_hex == ""))
         )
     ).all()
 
@@ -136,7 +136,7 @@ async def _set_colour(db: AsyncSession, var: FilamentVariant, hx: str) -> None:
 async def fill_bambu_hex(db: AsyncSession, spoolmandb: dict) -> int:
     """Give Bambu variants with no colour the one SpoolmanDB lists. A colour already set (by
     hand on the Catalog page, or from an AMS report) is kept."""
-    rows = await _bambu_without_colour(db)
+    rows = await _without_colour(db, "Bambu Lab")
     tables: dict[str, dict[str, str]] = {}
     filled = 0
     for var, product_name in rows:
@@ -150,22 +150,21 @@ async def fill_bambu_hex(db: AsyncSession, spoolmandb: dict) -> int:
     return filled
 
 
-async def fill_bambu_hex_from_photos(db: AsyncSession, client: httpx.AsyncClient, log_lines: list[str]) -> int:
-    """Last resort for Bambu variants still without a colour: read it off the store picture.
-    Only colours still empty are fetched, so after the first sync this costs nothing."""
+async def fill_hex_from_photos(db: AsyncSession, client: httpx.AsyncClient, log_lines: list[str], brand: str) -> int:
+    """Last resort for a brand's variants still without a colour: read it off the store picture.
+    Only colours still empty are fetched, so after the first sync this costs little."""
     filled = 0
-    for var, product_name in await _bambu_without_colour(db):
+    for var, product_name in await _without_colour(db, brand):
         if not (var.image_url or "").startswith("http"):
             continue
         try:
-            hx = await bambu_colours.fetch_photo_hex(client, var.image_url)
+            hx = await photo_colour.fetch_photo_hex(client, var.image_url)
         except Exception as e:
             log_lines.append(f"photo colour {product_name} {var.colour_name}: error {e}")
             continue
         if hx:
             await _set_colour(db, var, hx)
             filled += 1
-        await asyncio.sleep(0.3)  # be polite to the image host too
     await db.flush()
     if filled:
         log_lines.append(f"Photo colours: {filled} filled")
@@ -210,7 +209,7 @@ async def sync_sunlu(db: AsyncSession, store_products: list[dict] | None = None)
     line was served), so the feed can be fetched elsewhere and handed in."""
     s = await get_settings(db)
     now = datetime.now(timezone.utc)
-    stats = {"products": 0, "variants_new": 0, "variants_updated": 0, "missing": [], "spools_linked": 0}
+    stats = {"products": 0, "variants_new": 0, "variants_updated": 0, "missing": [], "spools_linked": 0, "colours_from_photos": 0}
     log_lines: list[str] = []
     fetched: dict[str, object] = {} if store_products is None else {"Store": store_products}
     # No User-Agent override: the Sunlu store blocks a made-up browser name and accepts an honest client.
@@ -270,6 +269,9 @@ async def sync_sunlu(db: AsyncSession, store_products: list[dict] | None = None)
             row.last_synced_at = now
         await db.flush()
 
+    # Pictures come from Shopify's CDN, not the store that rate-limits; a store User-Agent is not needed.
+    async with httpx.AsyncClient(follow_redirects=True, timeout=30) as client:
+        stats["colours_from_photos"] = await fill_hex_from_photos(db, client, log_lines, sunlu.BRAND)
     stats["spools_linked"] = await link_spools(db)
     s.catalog_last_sync_at = now
     s.catalog_last_sync_log = "Sunlu\n" + "\n".join(log_lines)

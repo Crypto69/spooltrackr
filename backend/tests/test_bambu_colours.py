@@ -2,6 +2,7 @@
 from sqlalchemy import select
 
 from app.services import bambu_colours as bc
+from app.services import photo_colour
 
 SPOOLMANDB = {"filaments": [
     {"name": "{color_name}", "material": "PLA", "colors": [
@@ -75,11 +76,12 @@ def _picture(fill, size=(400, 400), mode="RGB", background=(240, 240, 240)):
 
 
 def test_photo_hex_reads_the_filament_not_the_background():
-    assert bc.photo_hex(_picture((10, 41, 137))) == "0A2989"
-    assert bc.photo_hex(_picture((200, 204, 203))) == "C8CCCB"  # light grey on the grey background
-    assert bc.photo_hex(_picture((46, 60, 99, 255), mode="RGBA")) == "2E3C63"  # transparent PNG
-    assert bc.photo_hex(_picture((240, 240, 240))) is None  # nothing there
-    assert bc.photo_hex(b"not a picture") is None
+    assert photo_colour.photo_hex(_picture((10, 41, 137))) == "0A2989"
+    assert photo_colour.photo_hex(_picture((200, 204, 203))) == "C8CCCB"  # light grey on the grey background
+    assert photo_colour.photo_hex(_picture((46, 60, 99, 255), mode="RGBA")) == "2E3C63"  # transparent PNG
+    assert photo_colour.photo_hex(_picture((240, 240, 240))) is None  # nothing there
+    assert photo_colour.photo_hex(_picture((90, 60, 40), background=(255, 255, 255))) is None  # spool shot on white
+    assert photo_colour.photo_hex(b"not a picture") is None
 
 
 async def test_sync_falls_back_to_the_store_photo(client, monkeypatch):
@@ -87,11 +89,11 @@ async def test_sync_falls_back_to_the_store_photo(client, monkeypatch):
 
     from app.db import SessionLocal
     from app.models import FilamentProduct, FilamentVariant
-    from app.services.catalog import fill_bambu_hex, fill_bambu_hex_from_photos
+    from app.services.catalog import fill_bambu_hex, fill_hex_from_photos
 
     pictures = {"https://img.test/misty.png": _picture((86, 111, 126)), "https://img.test/blue.png": _picture((1, 2, 3))}
     transport = httpx.MockTransport(lambda req: httpx.Response(200, content=pictures[str(req.url)]) if str(req.url) in pictures else httpx.Response(404))
-    monkeypatch.setattr("app.services.catalog.asyncio.sleep", lambda s: _nothing())
+    monkeypatch.setattr("app.services.photo_colour.asyncio.sleep", lambda s: _nothing())
 
     async with SessionLocal() as db, httpx.AsyncClient(transport=transport) as http:
         basic = (await db.execute(select(FilamentProduct).where(FilamentProduct.name == "PLA Basic"))).scalar_one()
@@ -103,7 +105,7 @@ async def test_sync_falls_back_to_the_store_photo(client, monkeypatch):
         await db.commit()
         assert await fill_bambu_hex(db, SPOOLMANDB) == 1  # Blue: SpoolmanDB wins over the photo
         log: list[str] = []
-        assert await fill_bambu_hex_from_photos(db, http, log) == 1  # Misty Blue; Gone is a 404
+        assert await fill_hex_from_photos(db, http, log, "Bambu Lab") == 1  # Misty Blue; Gone is a 404
         await db.commit()
     assert any("Gone: error" in line for line in log)
 
