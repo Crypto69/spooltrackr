@@ -6,11 +6,11 @@ import logging
 from datetime import datetime, timezone
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import FilamentProduct, FilamentVariant, Spool
-from . import store, sunlu
+from . import bambu_colours, store, sunlu
 from .inventory import get_settings
 
 log = logging.getLogger("catalog")
@@ -33,10 +33,15 @@ async def sync_catalog(db: AsyncSession, handles: list[str] | None = None) -> di
     region = s.store_region or "au"
     handles = handles or s.store_handles or store.DEFAULT_HANDLES
     log_lines: list[str] = []
-    stats = {"products": 0, "variants_new": 0, "variants_updated": 0, "missing": [], "spools_linked": 0}
+    stats = {"products": 0, "variants_new": 0, "variants_updated": 0, "missing": [], "spools_linked": 0, "colours_filled": 0}
     now = datetime.now(timezone.utc)
 
     async with httpx.AsyncClient(follow_redirects=True, timeout=30, headers={"User-Agent": store.UA}) as client:
+        try:
+            spoolmandb = await bambu_colours.fetch(client)
+        except Exception as e:  # colours are a nicety; the store sync goes on without them
+            spoolmandb = None
+            log_lines.append(f"SpoolmanDB colours: error {e}")
         discovered = await store.discover_handles(region, client)
         for h in discovered:
             if h not in handles:
@@ -98,11 +103,40 @@ async def sync_catalog(db: AsyncSession, handles: list[str] | None = None) -> di
             log_lines.append(f"{handle}: {len(seen)} colours")
             await db.flush()
 
+    if spoolmandb:
+        stats["colours_filled"] = await fill_bambu_hex(db, spoolmandb)
+        log_lines.append(f"SpoolmanDB colours: {stats['colours_filled']} filled")
     stats["spools_linked"] = await link_spools(db)
     s.catalog_last_sync_at = now
     s.catalog_last_sync_log = "\n".join(log_lines)
     await db.commit()
     return stats
+
+
+async def fill_bambu_hex(db: AsyncSession, spoolmandb: dict) -> int:
+    """Give Bambu variants with no colour the one SpoolmanDB lists. A colour already set (by
+    hand on the Catalog page, or from an AMS report) is kept."""
+    rows = (
+        await db.execute(
+            select(FilamentVariant, FilamentProduct.name)
+            .join(FilamentProduct, FilamentVariant.product_id == FilamentProduct.id)
+            .where(FilamentProduct.brand == "Bambu Lab", or_(FilamentVariant.colour_hex.is_(None), FilamentVariant.colour_hex == ""))
+        )
+    ).all()
+    tables: dict[str, dict[str, str]] = {}
+    filled = 0
+    for var, product_name in rows:
+        if product_name not in tables:
+            tables[product_name] = bambu_colours.colours_for(product_name, spoolmandb)
+        hx = bambu_colours.lookup(tables[product_name], product_name, var.colour_name)
+        if hx:
+            var.colour_hex = hx
+            filled += 1
+            # A spool added from this colour while it had none gets it too.
+            for sp in (await db.execute(select(Spool).where(Spool.variant_id == var.id, or_(Spool.colour_hex.is_(None), Spool.colour_hex == "")))).scalars():
+                sp.colour_hex = hx
+    await db.flush()
+    return filled
 
 
 async def link_spools(db: AsyncSession) -> int:
